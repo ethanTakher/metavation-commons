@@ -1,0 +1,16 @@
+{
+  "note": "Eleven Sensor Layer groups. No student names here: this file is public. 'piece' is the wall-label title where one exists. 'input' is the reading each sketch already prints.",
+  "groups": [
+    {"g": 1,  "piece": "Don't Leave",                "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 2,  "piece": "Motions",                    "input": "motion", "sensor": "motion (PIR)"},
+    {"g": 3,  "piece": "It Sees You, It Names You",  "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 4,  "piece": "Press-sure!",                "input": "cm",     "sensor": "ultrasonic distance and keypad"},
+    {"g": 5,  "piece": "AAAAAH",                     "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 6,  "piece": "Sound Up",                   "input": "vol",    "sensor": "microphone"},
+    {"g": 7,  "piece": "The Doorman",                "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 8,  "piece": "Group 8",                    "input": "cm",     "sensor": "ultrasonic distance, microphone, touch"},
+    {"g": 9,  "piece": "The Doorman (blue)",         "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 10, "piece": "Group 10",                   "input": "cm",     "sensor": "ultrasonic distance"},
+    {"g": 11, "piece": "Distance Names",             "input": "cm",     "sensor": "ultrasonic distance"}
+  ]
+}

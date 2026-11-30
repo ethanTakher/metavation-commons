@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Meta-vation Commons</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #020203; color: #b9b9b9; overflow: hidden;
+    font: 12px/1.25 "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; z-index: 0; display: block; touch-action: none; opacity: 0; transition: opacity 1.6s; }
+  body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 130px; z-index: 1; pointer-events: none;
+    background: linear-gradient(rgba(2,2,3,.8), rgba(2,2,3,0)); }
+  #title, #nav, #legend, #step, #hint { z-index: 2; }
+  @keyframes away { to { opacity: 0; } }
+  body.ready canvas { opacity: 1; }
+  #title { position: fixed; left: 28px; top: 24px; pointer-events: none; }
+  h1 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: #f2f2f2; }
+  #sub { margin-top: 6px; font-size: 11px; letter-spacing: .08em; color: #6d6d6d; }
+  #nav { position: fixed; right: 28px; top: 22px; display: flex; gap: 18px; }
+  button { all: unset; cursor: pointer; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #777;
+    padding: 4px 0; border-bottom: 1px solid transparent; }
+  button:hover { color: #ddd; }
+  body[data-mode="overview"] #b-over, body[data-mode="walk"] #b-walk { color: #f2f2f2; border-bottom-color: #f2f2f2; }
+  #legend { --floor: .34; position: fixed; left: 14px; bottom: 14px; width: 236px; padding: 12px 14px; background: rgba(2,2,3,.58);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #legend .head { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: #5c5c5c; padding-bottom: 7px; border-bottom: 1px solid #262626; margin-bottom: 3px; }
+  .row { --lit: 0; position: relative; display: grid; grid-template-columns: 20px 1fr 34px; gap: 6px; align-items: baseline;
+    padding: 4px 0 5px; cursor: pointer; }
+  .row .n { color: #5c5c5c; font-variant-numeric: tabular-nums; font-size: .84em; }
+  .row .t { color: #d6d6d6; opacity: calc(var(--floor) + (1 - var(--floor)) * var(--lit)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .v { text-align: right; font-variant-numeric: tabular-nums; color: hsl(var(--hue) 85% 66%); }
+  .row .bar { position: absolute; left: 26px; right: 0; bottom: 0; height: 1px; background: #1c1c1c; }
+  .row .bar i { display: block; height: 1px; width: 0; background: hsl(var(--hue) 85% 60%); }
+  .row:hover .t { opacity: 1; }
+  .row.loading .v { color: #555; }
+  .row.asleep .v { color: #6a6a6a; font-style: italic; } .row.asleep .bar i { background: #4a4a4a; }
+  .row.asleep .v::before { content: "asleep "; font-size: .8em; letter-spacing: .06em; }
+  .row.off .t { opacity: .3; text-decoration: line-through; }
+  .row.off .v { color: #999; } .row.off .bar i { display: none; }
+  #step { display: none; position: fixed; right: 28px; bottom: 30px; padding: 14px 18px; border: 1px solid #444; color: #ccc; touch-action: none; background: rgba(2,2,3,.5); }
+  body[data-mode="walk"] #step { display: block; }
+  #hint { position: fixed; right: 28px; bottom: 12px; font-size: 10px; letter-spacing: .08em; color: #5a5a5a; pointer-events: none; animation: away 2s 12s forwards; }
+  body[data-mode="walk"] #hint { display: none; }
+  /* a phone held upright: two columns, so the room keeps the screen */
+  @media (max-width: 700px) {
+    #title { left: 16px; top: 16px; } h1 { font-size: 13px; } #sub { font-size: 10px; }
+    #nav { right: 16px; top: 14px; gap: 14px; } button { font-size: 10px; }
+    #legend { left: 2px; right: 2px; bottom: 4px; width: auto; padding: 8px 12px 8px; }
+    #legend .head { padding-bottom: 5px; }
+    #rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+    .row { grid-template-columns: 15px 1fr 28px; gap: 4px; padding: 3px 0 4px; font-size: 10.5px; min-width: 0; }
+    .row .bar { left: 19px; }
+    .row.asleep .v::before { content: "z "; }
+    #hint { display: none; } #step { right: 12px; padding: 11px 14px; }
+  }
+  /* ?show=1, a projector across a room: bigger type, idle rows stay readable, no instructions */
+  body.show #hint { display: none; }
+  body.show #legend { --floor: .62; width: 330px; font-size: 16px; padding: 16px 18px; }
+  body.show #legend .head { font-size: 12px; }
+  body.show .row { grid-template-columns: 28px 1fr 48px; padding: 6px 0 7px; }
+  body.show .row .bar { left: 34px; height: 2px; } body.show .row .bar i { height: 2px; }
+  body.show h1 { font-size: 20px; } body.show #sub { font-size: 14px; }
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body data-mode="overview">
+  <div id="title"><h1>Meta-vation Commons</h1><div id="sub">Eleven inputs. Eleven outputs. One room.</div></div>
+  <div id="nav"><button id="b-over">Overview</button><button id="b-walk">Walk</button></div>
+  <div id="legend"><div class="head"><span>Piece</span><span id="source">simulated</span></div><div id="rows"></div></div>
+  <button id="step">Hold to walk · or W A S D</button>
+  <div id="hint">drag to orbit · scroll or pinch to zoom · right-drag or two fingers to pan</div>
+  <script type="module" src="./lib/commons/main.js"></script>
+</body>
+</html>
