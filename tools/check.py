@@ -56,7 +56,7 @@ try:
             say("phone: walk button sits above the legend", box[0] <= box[1] + 0.5, box)
             print(f"     phone legend takes {round(box[2] * 100)}% of the height")
         pg.close()
-    # the floor titles face the establishing view: seen from the south on a wide screen, a quarter turn round on a tall one,
+    # the floor titles face the establishing view: seen from the plan's bottom edge on a wide screen, a quarter turn round on a tall one,
     # and they turn when the phone does
     pg, errs, _ = page(b, 1280, 800, "?still=1"); pg.wait_for_timeout(2500); wide = pg.evaluate("__commons.info.lettering")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(900); tall = pg.evaluate("__commons.info.lettering")

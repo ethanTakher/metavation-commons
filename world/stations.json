@@ -1,9 +1,9 @@
 {
- "note": "The eleven places a group can claim. Feet, same origin as the plan (x east, y north). At least 16 feet apart. A group's group.json names one in \"place\".",
+ "note": "The eleven places a group can claim, in feet, on the same origin as the plan. The plan is drawn with east up: +x runs toward true south and +y toward true east. Names use true directions. At least 16 feet apart. A group's group.json names one in \"place\".",
  "stations": [
   {
    "station": 1,
-   "name": "south-east door",
+   "name": "south-west door",
    "x": 109.85,
    "y": 7.0
   },
@@ -15,55 +15,55 @@
   },
   {
    "station": 3,
-   "name": "west glass",
+   "name": "north glass",
    "x": 45.5,
    "y": 38.0
   },
   {
    "station": 4,
-   "name": "south floor",
+   "name": "west floor",
    "x": 56.67,
    "y": 18.37
   },
   {
    "station": 5,
-   "name": "west hall",
+   "name": "north hall",
    "x": 20.37,
    "y": 51.7
   },
   {
    "station": 6,
-   "name": "north benches",
+   "name": "east benches",
    "x": 61.85,
    "y": 72.44
   },
   {
    "station": 7,
-   "name": "south-west door",
+   "name": "north-west door",
    "x": 7.5,
    "y": 11.56
   },
   {
    "station": 8,
-   "name": "east floor",
+   "name": "south floor",
    "x": 94.44,
    "y": 56.89
   },
   {
    "station": 9,
-   "name": "south-west room",
+   "name": "north-west room",
    "x": 26.0,
    "y": 14.0
   },
   {
    "station": 10,
-   "name": "north-west bay",
+   "name": "north-east bay",
    "x": 12.22,
    "y": 90.0
   },
   {
    "station": 11,
-   "name": "east glass curve",
+   "name": "south glass curve",
    "x": 122.59,
    "y": 33.93
   }
