@@ -17,8 +17,8 @@ def say(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (" :: " + str(extra) if extra != "" else ""))
 def n_ok(s): return sum(1 for v in s["g"].values() if v == "ok")
 
-def page(b, w, h, q="", route=None):
-    pg = b.new_page(viewport={"width": w, "height": h})
+def page(b, w, h, q="", route=None, **ctx):
+    pg = b.new_page(viewport={"width": w, "height": h}, **ctx)
     errs, reqs = [], []
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
@@ -56,6 +56,54 @@ try:
             say("phone: walk button sits above the legend", box[0] <= box[1] + 0.5, box)
             print(f"     phone legend takes {round(box[2] * 100)}% of the height")
         pg.close()
+    # the floor titles face the establishing view: seen from the south on a wide screen, a quarter turn round on a tall one,
+    # and they turn when the phone does
+    pg, errs, _ = page(b, 1280, 800, "?still=1"); pg.wait_for_timeout(2500); wide = pg.evaluate("__commons.info.lettering")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(900); tall = pg.evaluate("__commons.info.lettering")
+    say("floor titles turn with the screen", wide == 0 and tall == -1 and len(errs) == 0, [wide, tall])
+    # a window being dragged: many resize events, the buffers made again once
+    n0 = pg.evaluate("__commons.info.resizes")
+    for i in range(8): pg.set_viewport_size({"width": 400 + i * 40, "height": 820 - i * 10}); pg.wait_for_timeout(30)
+    pg.wait_for_timeout(600); n1 = pg.evaluate("__commons.info.resizes")
+    cv = pg.evaluate("(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect();return [r.width,innerWidth,c.width,Math.floor(innerWidth*__commons.quality.pixelRatio)]})()")
+    say("resize: eight events, buffers remade once, canvas fills the window", n1 - n0 == 1 and cv[0] == cv[1] and cv[2] == cv[3] and len(errs) == 0, [n1 - n0, cv])
+    pg.close()
+    # no title in the legend is cut, on a small phone too, and the legend stays about a fifth of the screen
+    for (w, h) in [(390, 844), (360, 780), (320, 640)]:
+        pg, errs, _ = page(b, w, h, "?still=1"); pg.wait_for_timeout(2000)
+        r = pg.evaluate("(()=>{const t=[...document.querySelectorAll('.row .t')];return [t.filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).length,document.getElementById('legend').getBoundingClientRect().height/innerHeight,t.filter(e=>e.classList.contains('two')).length]})()")
+        say(f"{w}x{h} legend: no title cut", r[0] == 0 and (r[1] <= 0.22 or h < 700), f"{round(r[1] * 100)}% of the height, {r[2]} on two lines")
+        if w == 320: pg.screenshot(path="shots/phone-320.png")
+        pg.close()
+    # a touch screen: one finger held on the button walks, another dragged on the room looks, the page stays put
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=3)
+    pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(BASE + "?view=walk&ladder=0"); pg.wait_for_timeout(3000)
+    label = pg.evaluate("document.getElementById('step').innerText.trim()")
+    say("touch: the button gives the touch instruction only", label.lower() == "hold to walk", label)
+    bx = pg.evaluate("(()=>{const r=document.getElementById('step').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+    cdp = ctx.new_cdp_session(pg); eye = lambda: pg.evaluate("__commons.info.eye")
+    touch = lambda kind, pts: cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for (i, x, y) in pts]})
+    e0 = eye(); touch("touchStart", [(1, bx[0], bx[1])]); pg.wait_for_timeout(900); e1 = eye()
+    walked = math.hypot(e1[0] - e0[0], e1[1] - e0[1])
+    say("touch: a finger held on the button walks forward, the view holds", walked > 1 and abs(e1[2] - e0[2]) < 1e-6, round(walked, 1))
+    touch("touchStart", [(1, bx[0], bx[1]), (2, 120, 400)])
+    for i in range(1, 11): touch("touchMove", [(1, bx[0] + (i % 2), bx[1]), (2, 120 + i * 10, 400)]); pg.wait_for_timeout(30)
+    e2 = eye(); turned = e2[2] - e1[2]
+    # 100 px of travel is 0.45 rad, less the few px a browser takes to call a touch a drag. A jump between the two fingers would be far more.
+    say("touch: a second finger dragged on the room looks round, by its own travel only", -0.47 < turned < -0.3, round(turned, 3))
+    touch("touchMove", [(1, bx[0], bx[1])]); pg.wait_for_timeout(300); e3 = eye(); pg.wait_for_timeout(400); e4 = eye()   # only finger 1 is left down
+    say("touch: the look finger lifted, still walking", math.hypot(e4[0] - e3[0], e4[1] - e3[1]) > 0.5)
+    touch("touchEnd", []); pg.wait_for_timeout(200); e5 = eye(); pg.wait_for_timeout(400); e6 = eye()
+    still = pg.evaluate("[scrollX, scrollY, document.scrollingElement.scrollTop, visualViewport.scale, visualViewport.offsetTop]")
+    say("touch: both lifted, it stops; the page never scrolled or zoomed", e5[:2] == e6[:2] and still == [0, 0, 0, 1, 0] and len(errs) == 0, still)
+    # two fingers spread on the legend and on the room: still no browser zoom
+    touch("touchStart", [(1, 100, 780), (2, 250, 780)])
+    for i in range(1, 9): touch("touchMove", [(1, 100 - i * 8, 780 - i * 6), (2, 250 + i * 8, 780 + i * 2)]); pg.wait_for_timeout(30)
+    touch("touchEnd", []); pg.wait_for_timeout(300)
+    still = pg.evaluate("[scrollX, scrollY, document.scrollingElement.scrollTop, visualViewport.scale, visualViewport.offsetTop]")
+    say("touch: a pinch on the legend does not zoom the page", still == [0, 0, 0, 1, 0], still)
+    pg.screenshot(path="shots/phone-390-touch-walk.png"); ctx.close()
     # broken fixture
     pg, errs, _ = page(b, 1280, 800, "?fixture=broken")
     pg.wait_for_timeout(4500)
@@ -129,6 +177,24 @@ try:
         pg.wait_for_timeout(wait); pg.screenshot(path=f"shots/ring-{i + 1}.png")
     say("ring: clean", len(errs) == 0, errs or ""); pg.close()
     b.close()
+    # the same page in WebKit, the engine an iPhone runs. Skipped, and said so, where WebKit is not installed.
+    try: wk = p.webkit.launch()
+    except Exception as e: wk = None; print("SKIP webkit: not installed here (" + str(e).splitlines()[0][:80] + ")")
+    if wk:
+        for (name, w, h, q, ctx) in [("wk-overview-1280.png", 1280, 800, "?still=1&ladder=0", {}),
+                                     ("wk-phone-390.png", 390, 844, "?still=1&ladder=0", {"has_touch": True, "is_mobile": True, "device_scale_factor": 3}),
+                                     ("wk-phone-390-walk.png", 390, 844, "?view=walk&ladder=0", {"has_touch": True, "is_mobile": True, "device_scale_factor": 3}),
+                                     ("wk-allfull-1280.png", 1280, 800, "?pin=all:1&ladder=0&still=1", {}),
+                                     ("wk-lite-allfull-1280.png", 1280, 800, "?lite=1&pin=all:1&still=1", {})]:
+            pg, errs, _ = page(wk, w, h, q, **ctx); pg.wait_for_timeout(4000)
+            s1 = pg.evaluate(STATE); pg.wait_for_timeout(700); s2 = pg.evaluate(STATE); pg.screenshot(path=f"shots/{name}")
+            say(f"webkit {name}: frames advancing, eleven ok, clean", s2["f"] > s1["f"] and n_ok(s2) == 11 and len(errs) == 0 and len(s2["e"]) == 0, errs or s2["e"] or f'{s1["f"]} -> {s2["f"]}, {s2["q"]}')
+            if "phone-390.png" in name:
+                r = pg.evaluate("__commons.info.lettering"); say("webkit phone: floor titles turned", r == -1, r)
+            if "phone-390-walk.png" in name:
+                r = pg.evaluate("document.getElementById('step').innerText.trim()"); say("webkit phone: the button gives the touch instruction only", r.lower() == "hold to walk", r)
+            pg.close()
+        wk.close()
 finally:
     server.terminate(); server.wait(timeout=5); print(f"server pid {server.pid} stopped")
 print("ALL PASS" if ok_all else "SOME FAILED")
