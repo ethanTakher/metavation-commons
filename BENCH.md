@@ -13,7 +13,7 @@ Open `sandbox.html?g=NN` on the same site as the room (for example `https://flyi
 
 To work on your own computer, run `python3 -m http.server` in the repo folder and open `http://localhost:8000/sandbox.html?g=NN`.
 
-**When your file has a mistake** a red panel shows the message and the line in `output.js`. Fix the file, save it, press **Try again**. The page does not reload. A typing mistake the browser cannot run at all (a missing bracket) gives no line: press F12, open Console, and it names the line. A change to `group.json` needs a page reload.
+**When your file has a mistake** a red panel shows the message and the line in `output.js`. Fix the file, save it, press **Try again**. The page does not reload. A typing mistake the browser cannot run at all (a missing bracket) gives no line: press F12 (on a Mac: Option+Command+J) to open the Console, and it names the line. A change to `group.json` needs a page reload.
 
 ## 2. The bench: board to room
 
@@ -26,9 +26,11 @@ Open `bench.html?g=NN` in **Chrome on the laptop that the board is plugged into*
 5. Set the range. Put the sensor where you want 0 and press **This is 0**. Put it where you want 1 and press **This is 1**. Or type the two numbers. **Flip** turns the value upside down.
 6. Watch **Value, 0 to 1**. That is what the room gets.
 
+Keep one bench tab open per group. Close the others.
+
 ### What `name number` means
 
-Your board prints lines like this, one per reading, at 115200 baud:
+Your board prints lines like this, one per reading, at speed 115200 (the number in `Serial.begin`):
 
 ```
 cm 23.6
@@ -46,6 +48,6 @@ Press **No board (slider)**. The slider goes to the room the way a board's readi
 - **Relay: refused your key.** The key is wrong. Retype it.
 - **Board: connected, no reading.** The page is open but has heard nothing with your name for 3 seconds. Check the reading name, the cable, and that your sketch prints `name number` at 115200. Nothing is sent until readings return.
 - In the room, a piece whose number is more than 5 seconds old goes quiet and dim ("asleep"). That is what offline looks like there.
-- Keep the bench tab in front. A tab hidden behind another one is slowed down by Chrome and sends about once a second.
+- Keep the bench tab in front. A tab left in the background sends slowly, and the room may show your group asleep.
 
 To see the room with live numbers: `index.html?source=relay&url=wss://relay.aaand.space/room/ic`.

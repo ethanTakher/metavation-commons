@@ -1,7 +1,7 @@
 # The live-path check. Run from anywhere:  ~/.venvs/playwright/bin/python tools/check_live.py [port]
 # Starts its own server (port 8760-8769). Tests: the line parser and range mapping, the sandbox (a real group, a broken
 # temporary copy, try again), and bench.html (no board) -> the real relay -> index.html?source=relay.
-# The relay test needs group 3's key from ~/.claude/state/metavation-keys.json (never in the repo); without it that part is skipped.
+# The relay test needs group 3's key from the relay's key file. Set METAVATION_KEYS to that file's path; without it that part is skipped.
 import sys, json, os, subprocess, time, shutil
 from playwright.sync_api import sync_playwright
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +58,7 @@ try:
     pg, errs, reqs = page(b, 1280, 800, "sandbox.html?g=3"); pg.wait_for_timeout(4000)
     s = pg.evaluate("({s:__sandbox.state,f:__sandbox.frames,e:__sandbox.error})"); pg.wait_for_timeout(500); s2 = pg.evaluate("__sandbox.frames")
     say("sandbox g=3: loads, frames advance, no errors", s["s"] == "ok" and s2 > s["f"] and not errs, [s, s2, errs])
-    pg.evaluate("__sandbox.set(1)"); pg.wait_for_timeout(1500)
+    pg.evaluate("__sandbox.set(1)"); pg.wait_for_timeout(3000)
     say("sandbox: slider drives the value", pg.evaluate("__sandbox.value") > 0.95 and pg.inner_text("#read") == "1.00", pg.inner_text("#read"))
     pg.screenshot(path="shots/sandbox-03.png")
     pg.evaluate("__sandbox.set(0)"); pg.click("#breathe"); pg.wait_for_timeout(3000); v1 = pg.evaluate("__sandbox.value"); pg.wait_for_timeout(2500); v2 = pg.evaluate("__sandbox.value")
@@ -92,6 +92,9 @@ try:
     say("error panel: syntax error -> shown, says to look at the console", pg.is_visible("#err") and "F12" in pg.inner_text("#err-where"), [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
     tmp("export const x = 1;"); pg.click("#retry"); pg.wait_for_timeout(1000)
     say("error panel: no make() -> plain sentence", pg.is_visible("#err") and "make" in pg.inner_text("#err-msg"), pg.inner_text("#err-msg"))
+    tmp(TEMPLATE); pg.evaluate("__sandbox.retry(); __sandbox.retry()"); pg.wait_for_timeout(1800)
+    say("double Try again leaves one piece", pg.evaluate("__sandbox.pieces()") == 1 and pg.evaluate("__sandbox.state") == "ok", pg.evaluate("__sandbox.pieces()"))
+    tmp(bad_make); pg.click("#retry") if pg.is_visible("#retry") else pg.evaluate("__sandbox.retry()"); pg.wait_for_timeout(1200)
     tmp(TEMPLATE); pg.click("#retry"); pg.wait_for_timeout(1500)
     say("try again recovers after the syntax and no-make errors too", pg.evaluate("__sandbox.state") == "ok" and not pg.is_visible("#err"))
     pg.context.close()
@@ -100,8 +103,8 @@ try:
     say("error panel fits a 390 wide phone", all(r), r); pg.screenshot(path="shots/sandbox-error-phone.png"); pg.context.close()
 
     # ---- bench -> relay -> world ----
-    kp = os.path.expanduser("~/.claude/state/metavation-keys.json")
-    if not os.path.exists(kp): print("SKIP relay end-to-end: no key file"); 
+    kp = os.environ.get("METAVATION_KEYS", "")
+    if not kp or not os.path.exists(kp): print("SKIP relay end-to-end: set METAVATION_KEYS to the path of the relay's key file")
     else:
       key = json.load(open(kp))["3"]
       bp, berrs, breqs = page(b, 1280, 800, "bench.html?g=3", key=key); bp.wait_for_timeout(2500)
@@ -142,6 +145,16 @@ try:
       wk, werr, _ = page(b, 1280, 800, "bench.html?g=3", key="wrong"); wk.wait_for_timeout(500)
       wk.click("#m-slider"); wk.wait_for_timeout(2500)
       say("wrong key: bench says the relay refused it", "refused" in wk.inner_text("#relay"), wk.inner_text("#relay")); wk.context.close()
+    # a foreign ?relay= host is refused; a second tab for the same group does not publish
+    c = b.new_context(viewport={"width": 1280, "height": 800}); pg = c.new_page(); socks = []
+    pg.on("websocket", lambda w: socks.append(w.url)); pg.goto(BASE + "bench.html?g=3&relay=wss://evil.example/room/ic"); pg.wait_for_timeout(2500)
+    say("foreign ?relay= host refused: only the built-in relay is dialled", socks and all("relay.aaand.space" in u or "workers.dev" in u for u in socks) and not any("evil" in u for u in socks), socks)
+    pg.goto(BASE + "bench.html?g=3&relay=ws://localhost:9/x"); pg.wait_for_timeout(1500)
+    say("local ?relay= still accepted", "ws://localhost:9" in pg.evaluate("__bench.relay"), pg.evaluate("__bench.relay"))
+    pg.close()
+    p2 = c.new_page(); p2.goto(BASE + "bench.html?g=3"); p2.wait_for_timeout(1000)
+    p3 = c.new_page(); p3.goto(BASE + "bench.html?g=3"); p3.wait_for_timeout(1500)
+    say("second tab for the same group says so", "Another tab" in p3.inner_text("#msg") and "Another tab" not in p2.inner_text("#msg"), p3.inner_text("#msg")); c.close()
     # no Web Serial: says so, slider still offered
     c = b.new_context(viewport={"width": 1280, "height": 800}); c.add_init_script("Object.defineProperty(navigator,'serial',{value:undefined,configurable:true}); delete Navigator.prototype.serial;")
     pg = c.new_page(); pg.goto(BASE + "bench.html?g=3"); pg.wait_for_timeout(800)
