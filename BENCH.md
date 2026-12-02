@@ -17,8 +17,7 @@ Your file stays on your laptop. Nothing is uploaded.
 
 - Drag the room to turn it. The four corner marks are your 12 by 12 foot space.
 - Your file gets `THREE` from the arguments of `make`. It must not have an `import` line.
-- In Safari, Firefox and on a phone the page cannot watch your file. After each save, pick or drop the file again.
-- A save that has not been noticed: press **Try again**.
+- Chrome notices your save within a second or two. In Safari, Firefox or on a phone, pick the file again after each save.
 
 **When your file has a mistake** a red panel shows the message, the line in your file and the lines around it. Fix the file and save it. It reloads itself. A typing mistake the browser cannot run at all (a missing bracket) gives no line: press F12 (on a Mac: Option+Command+J) to open the Console, and it names the line. A change to `group.json` needs a page reload.
 

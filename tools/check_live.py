@@ -104,7 +104,7 @@ try:
 
     # ---- sandbox: Open your file (a stubbed picker with a fake handle, the fallback input, and a drop) ----
     FAKE = """window.__fake = {text: '', mod: 1000};
-      window.showOpenFilePicker = async () => [{kind: 'file', name: 'output.js', getFile: async () => new File([window.__fake.text], 'output.js', {lastModified: window.__fake.mod})}];"""
+      window.showOpenFilePicker = async () => [{kind: 'file', name: 'output.js', getFile: async () => { if (window.__lose) throw new DOMException('gone', 'NotAllowedError'); return new File([window.__fake.text], 'output.js', {lastModified: window.__fake.mod}); }}];"""
     three = TEMPLATE.replace("anchor.add(box);", "anchor.add(box); for (const k of [1, 2]) { const c = box.clone(); c.position.x = 3 * k; anchor.add(c); }")   # three meshes: not the repo's piece
     c = b.new_context(viewport={"width": 1280, "height": 800}); c.add_init_script(FAKE); pg = c.new_page(); oerrs = []
     pg.on("console", lambda m: oerrs.append(m.text) if m.type == "error" else None); pg.on("pageerror", lambda e: oerrs.append(str(e)))
@@ -123,6 +123,8 @@ try:
     say("open file: an import line gets the one-sentence message", pg.is_visible("#err") and "must not import anything" in pg.inner_text("#err-msg") and "Line 1" in pg.inner_text("#err-where"), [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
     pg.evaluate("__fake.text = %s" % json.dumps(three)); pg.click("#retry"); pg.wait_for_timeout(1500)
     say("open file: Try again re-reads the file", not pg.is_visible("#err") and pg.evaluate("__sandbox.pieces()") == 3)
+    pg.evaluate("window.__lose = true"); pg.wait_for_timeout(2500)
+    say("open file: lost permission (NotAllowedError) says so instead of claiming the file is loaded", pg.inner_text("#src") == "The page lost access to your file. Press Open your file.", pg.inner_text("#src"))
     pg.click("#back"); pg.wait_for_timeout(2000)
     say("open file: Back to the repo's copy restores the repo file", pg.evaluate("__sandbox.pieces()") == repo_n and "repo's copy" in pg.inner_text("#src") and not pg.is_visible("#back") and pg.evaluate("__sandbox.state") == "ok", pg.inner_text("#src"))
     pg.evaluate("__fake.text = 'x'; __fake.mod += 9000"); pg.wait_for_timeout(2500)
