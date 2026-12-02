@@ -4,16 +4,27 @@ Two pages, both in this repo. Replace `NN` with your group number (3, or 03 both
 
 ## 1. The sandbox: write your piece with no board
 
-Open `sandbox.html?g=NN` on the same site as the room (for example `https://flyinthelyceum.github.io/metavation-commons/sandbox.html?g=3`). It shows your piece alone at its station, in the same dark room and the same light.
+The sandbox shows your piece alone at its station, in the same dark room and the same light as the real room. You edit a file on your own laptop and watch it change. You need no clone and no server.
 
-- The slider is your number, 0 to 1. Slide it and watch your piece.
-- **Breathe** plays the made-up signal the room uses when no board is on. It stops when you touch the slider.
+1. Open `sandbox.html?g=NN` on the site (for example `https://flyinthelyceum.github.io/metavation-commons/sandbox.html?g=3`). Use Chrome.
+2. Press **Download the starter file**. It is `output.js`, a box that grows with your number. Or use your own `output.js`.
+3. Press **Open your file** and pick that file. The page says "Your file: output.js, loaded" and the time. You can also drop the file onto the page.
+4. Edit the file in your editor and save. The piece changes within a second or two. No click.
+5. Move the slider, 0 to 1, to feed your piece a number. **Breathe** plays the made-up signal the room uses when no board is on. It stops when you touch the slider.
+6. **Back to the repo's copy** shows the file that is saved in the repo instead.
+
+Your file stays on your laptop. Nothing is uploaded.
+
 - Drag the room to turn it. The four corner marks are your 12 by 12 foot space.
-- It works on a phone held upright.
+- Your file gets `THREE` from the arguments of `make`. It must not have an `import` line.
+- In Safari, Firefox and on a phone the page cannot watch your file. After each save, pick or drop the file again.
+- A save that has not been noticed: press **Try again**.
 
-To work on your own computer, run `python3 -m http.server` in the repo folder and open `http://localhost:8000/sandbox.html?g=NN`.
+**When your file has a mistake** a red panel shows the message, the line in your file and the lines around it. Fix the file and save it. It reloads itself. A typing mistake the browser cannot run at all (a missing bracket) gives no line: press F12 (on a Mac: Option+Command+J) to open the Console, and it names the line. A change to `group.json` needs a page reload.
 
-**When your file has a mistake** a red panel shows the message and the line in `output.js`. Fix the file, save it, press **Try again**. The page does not reload. A typing mistake the browser cannot run at all (a missing bracket) gives no line: press F12 (on a Mac: Option+Command+J) to open the Console, and it names the line. A change to `group.json` needs a page reload.
+This is only your picture of the piece. To put it in the room, your file goes into the repo the way your teacher shows you.
+
+If you prefer to work from a copy of the repo, run `python3 -m http.server` in its folder and open `http://localhost:8000/sandbox.html?g=NN`.
 
 ## 2. The bench: board to room
 

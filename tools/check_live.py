@@ -102,6 +102,46 @@ try:
     r = pg.evaluate("(()=>{const e=document.getElementById('err').getBoundingClientRect();return [e.left>=0,e.right<=innerWidth,document.documentElement.scrollWidth<=innerWidth]})()")
     say("error panel fits a 390 wide phone", all(r), r); pg.screenshot(path="shots/sandbox-error-phone.png"); pg.context.close()
 
+    # ---- sandbox: Open your file (a stubbed picker with a fake handle, the fallback input, and a drop) ----
+    FAKE = """window.__fake = {text: '', mod: 1000};
+      window.showOpenFilePicker = async () => [{kind: 'file', name: 'output.js', getFile: async () => new File([window.__fake.text], 'output.js', {lastModified: window.__fake.mod})}];"""
+    three = TEMPLATE.replace("anchor.add(box);", "anchor.add(box); for (const k of [1, 2]) { const c = box.clone(); c.position.x = 3 * k; anchor.add(c); }")   # three meshes: not the repo's piece
+    c = b.new_context(viewport={"width": 1280, "height": 800}); c.add_init_script(FAKE); pg = c.new_page(); oerrs = []
+    pg.on("console", lambda m: oerrs.append(m.text) if m.type == "error" else None); pg.on("pageerror", lambda e: oerrs.append(str(e)))
+    pg.goto(BASE + "sandbox.html?g=3"); pg.wait_for_timeout(3000)
+    repo_n = pg.evaluate("__sandbox.pieces()"); say("open file: button, starter link and privacy line are on the page", pg.is_visible("#open") and pg.get_attribute("#starter", "download") == "output.js" and pg.get_attribute("#starter", "href") == "groups/TEMPLATE/output.js" and "Nothing is uploaded" in pg.inner_text("#panel") and "repo's copy" in pg.inner_text("#src"), pg.inner_text("#src"))
+    pg.evaluate("__fake.text = %s" % json.dumps(three)); pg.click("#open"); pg.wait_for_timeout(2500)
+    say("open file: a good file runs in place of the repo's", pg.evaluate("__sandbox.state") == "ok" and pg.evaluate("__sandbox.pieces()") == 3 and repo_n != 3 and not pg.is_visible("#err"), [repo_n, pg.evaluate("__sandbox.pieces()")])
+    import re as _re
+    say("open file: says which file and when", _re.match(r"Your file: output\.js, loaded \d\d:\d\d:\d\d$", pg.inner_text("#src")) is not None and pg.is_visible("#back"), pg.inner_text("#src"))
+    pg.screenshot(path="shots/sandbox-03.png")
+    t0 = pg.evaluate("__sandbox.tries"); pg.evaluate("__fake.text = %s; __fake.mod += 5000" % json.dumps(bad_make)); pg.wait_for_timeout(2800)
+    say("open file: saving a broken file reloads by itself, right line from the student's text", pg.is_visible("#err") and f"line {line_make}" in pg.inner_text("#err-where") and "output.js" in pg.inner_text("#err-where") and "undefinedFunction();" in pg.inner_text("#err-code") and pg.evaluate("__sandbox.tries") > t0, [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
+    pg.evaluate("__fake.text = %s; __fake.mod += 5000" % json.dumps(three)); pg.wait_for_timeout(2800)
+    say("open file: saving the fix recovers with no click", not pg.is_visible("#err") and pg.evaluate("__sandbox.state") == "ok" and pg.evaluate("__sandbox.pieces()") == 3)
+    pg.evaluate("__fake.text = %s; __fake.mod += 5000" % json.dumps("import * as T from 'three';\n" + TEMPLATE)); pg.wait_for_timeout(2800)
+    say("open file: an import line gets the one-sentence message", pg.is_visible("#err") and "must not import anything" in pg.inner_text("#err-msg") and "Line 1" in pg.inner_text("#err-where"), [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
+    pg.evaluate("__fake.text = %s" % json.dumps(three)); pg.click("#retry"); pg.wait_for_timeout(1500)
+    say("open file: Try again re-reads the file", not pg.is_visible("#err") and pg.evaluate("__sandbox.pieces()") == 3)
+    pg.click("#back"); pg.wait_for_timeout(2000)
+    say("open file: Back to the repo's copy restores the repo file", pg.evaluate("__sandbox.pieces()") == repo_n and "repo's copy" in pg.inner_text("#src") and not pg.is_visible("#back") and pg.evaluate("__sandbox.state") == "ok", pg.inner_text("#src"))
+    pg.evaluate("__fake.text = 'x'; __fake.mod += 9000"); pg.wait_for_timeout(2500)
+    say("open file: after Back, the old handle is no longer watched", pg.evaluate("__sandbox.state") == "ok" and pg.evaluate("__sandbox.pieces()") == repo_n)
+    say("open file: no outside requests, no console errors", not oerrs, oerrs); c.close()
+    # no picker: ordinary file input, and a drop
+    c = b.new_context(viewport={"width": 1280, "height": 800}); c.add_init_script("delete window.showOpenFilePicker;"); pg = c.new_page(); pg.goto(BASE + "sandbox.html?g=3"); pg.wait_for_timeout(2500)
+    say("no picker: says re-pick in one sentence", pg.is_visible("#nopick"), pg.inner_text("#nopick"))
+    pg.set_input_files("#pick", files=[{"name": "output.js", "mimeType": "text/javascript", "buffer": three.encode()}]); pg.wait_for_timeout(2000)
+    say("no picker: the input loads the file", pg.evaluate("__sandbox.pieces()") == 3 and "Your file: output.js" in pg.inner_text("#src"))
+    pg.click("#back"); pg.wait_for_timeout(1500)
+    pg.evaluate("""(t) => { const dt = new DataTransfer(); dt.items.add(new File([t], 'output.js', {type: 'text/javascript'}));
+      document.dispatchEvent(new DragEvent('dragover', {dataTransfer: dt, bubbles: true})); window.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true})); }""", three); pg.wait_for_timeout(2000)
+    say("drop: a dropped .js file runs", pg.evaluate("__sandbox.pieces()") == 3 and "Your file: output.js" in pg.inner_text("#src"), pg.inner_text("#src")); c.close()
+    c = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2); c.add_init_script(FAKE); pg = c.new_page(); pg.goto(BASE + "sandbox.html?g=3"); pg.wait_for_timeout(2500)
+    pg.evaluate("__fake.text = %s" % json.dumps(three)); pg.tap("#open"); pg.wait_for_timeout(2000)
+    r = pg.evaluate("(()=>{const p=document.getElementById('panel').getBoundingClientRect();return [p.bottom<=innerHeight+1,document.documentElement.scrollWidth<=innerWidth,p.height/innerHeight]})()")
+    say("open file: phone 390x844 panel fits", r[0] and r[1] and r[2] < 0.4, r); pg.wait_for_timeout(1500); pg.screenshot(path="shots/sandbox-open-phone-390.png"); c.close()
+
     # ---- bench -> relay -> world ----
     kp = os.environ.get("METAVATION_KEYS", "")
     if not kp or not os.path.exists(kp): print("SKIP relay end-to-end: set METAVATION_KEYS to the path of the relay's key file")
