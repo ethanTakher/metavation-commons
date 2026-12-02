@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sandbox - Meta-vation Commons</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./lib/commons/tools.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+<style>
+  html, body { height: 100%; overflow: hidden; background: #020203; }
+  body { display: flex; flex-direction: column; }
+  #view { position: relative; flex: 1 1 auto; min-height: 0; }
+  #view canvas { display: block; position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s; touch-action: none; }
+  body.ready #view canvas { opacity: 1; }
+  #head { position: absolute; left: 16px; top: 12px; right: 16px; z-index: 2; pointer-events: none; text-shadow: 0 0 8px #000; }
+  #head .t { color: #f2f2f2; margin-top: 2px; font-size: 14px; }
+  #panel { flex: 0 0 auto; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #0a0a0c; border-top: 1px solid var(--line); }
+  #panel .row { display: flex; align-items: center; gap: 12px; }
+  #read { min-width: 3.2em; text-align: right; font-size: 24px; color: var(--acc); }
+  #panel .hint { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
+  #err { position: absolute; z-index: 5; left: 12px; right: 12px; top: 56px; max-width: 640px; background: rgba(24,8,6,.96); border: 1px solid #c9573e; border-radius: 6px; padding: 12px 14px; }
+  #err h2 { color: #ff9a82; }
+  #err-msg { font: 15px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #fff; margin-bottom: 6px; overflow-wrap: anywhere; }
+  #err-code { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; margin: 8px 0; background: #120807; border-radius: 4px; }
+  #err-code .ln { padding: 0 8px; color: #b9a39e; } #err-code .ln.hit { background: #5a2218; color: #fff; }
+  #err-where { color: #e0c4be; margin-bottom: 8px; }
+  #fix { position: absolute; z-index: 5; left: 16px; top: 56px; color: #ff9a82; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="head"><h1>Sandbox &middot; group <span id="gnum">?</span></h1><div class="t" id="title"></div></div>
+  <div id="err" hidden role="alert">
+    <h2>Your file has a problem</h2>
+    <div id="err-msg"></div>
+    <div id="err-where"></div>
+    <div id="err-code"></div>
+    <button id="retry">Try again</button>
+    <span class="dim">Save your file, then press this. The page does not reload.</span>
+  </div>
+  <div id="fix" hidden></div>
+</div>
+<div id="panel">
+  <div class="row">
+    <input type="range" id="slider" min="0" max="1" step="0.001" value="0" aria-label="Value from 0 to 1">
+    <span id="read" class="mono">0.00</span>
+    <button id="breathe" aria-pressed="false">Breathe</button>
+  </div>
+  <p class="hint">Slide the value from 0 to 1. Breathe plays the made-up signal the room uses when no board is on. Drag the room to turn it.</p>
+</div>
+<script type="module" src="./lib/commons/sandbox.js"></script>
+</body>
+</html>

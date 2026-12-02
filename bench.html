@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench - Meta-vation Commons</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./lib/commons/tools.css">
+<style>
+  body { padding: 16px 20px 40px; max-width: 980px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  #piece { color: var(--acc); }
+  .status { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 0; align-items: center; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 8px 0 4px; }
+  .read { border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px 14px; }
+  .num { font-size: clamp(44px, 9vw, 84px); line-height: 1.05; margin-top: 4px; }
+  .read.v .num { color: var(--acc); }
+  .bar { height: 10px; background: #17171a; border-radius: 5px; margin-top: 10px; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--acc); }
+  section { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+  .modes button { border-radius: 4px 0 0 4px; } .modes button + button { border-radius: 0 4px 4px 0; margin-left: -1px; }
+  #msg { min-height: 1.4em; color: #e6c860; }
+  #noserial { border: 1px solid #a58a2e; border-radius: 6px; padding: 10px 14px; color: #e6c860; margin-top: 12px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .big { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bench &middot; group <span id="gnum">?</span></h1>
+  <div><span id="piece"></span></div>
+</header>
+
+<p class="dim" style="margin-top:12px">This page sends your number to the room through the relay, a small server on the internet that every copy of the room listens to.</p>
+
+<div id="noserial" hidden>This browser cannot read a board. Open this page in Chrome on a laptop. You can still test with the slider.</div>
+
+<div class="status">
+  <span>Relay <span id="relay" class="pill wait">starting</span></span>
+  <span id="boardwrap">Board <span id="board" class="pill wait">not connected</span></span>
+  <span class="dim mono" id="sent"></span>
+</div>
+<div id="msg" role="status"></div>
+
+<div class="big">
+  <div class="read"><h2>Reading <span id="rname" class="mono"></span></h2><div class="num mono" id="raw">-</div></div>
+  <div class="read v"><h2>Value, 0 to 1</h2><div class="num mono" id="val">-</div><div class="bar"><i id="bar"></i></div></div>
+</div>
+
+<section>
+  <h2>Where the value comes from</h2>
+  <div class="row modes" role="group" aria-label="Source">
+    <button id="m-board">Board</button><button id="m-slider">No board (slider)</button>
+  </div>
+  <div id="boardui">
+    <div class="row">
+      <button id="connect">Connect</button>
+      <span class="dim">Pick the board's port in the box Chrome shows. Speed is 115200.</span>
+    </div>
+    <div class="row">
+      <label for="name">Reading name</label>
+      <select id="name"></select>
+      <span class="dim">A line from the board looks like <span class="mono">cm 23.6</span>: a name, a space, a number. The name is the first word.</span>
+    </div>
+  </div>
+  <div id="sliderui" hidden>
+    <input type="range" id="slider" min="0" max="1" step="0.001" value="0" aria-label="Value from 0 to 1">
+    <p class="dim">With no board, this slider is the value. It goes to the relay the same way a board's reading does.</p>
+  </div>
+</section>
+
+<section id="rangeui">
+  <h2>Range</h2>
+  <p class="dim">The board gives a raw number. Set the two ends so the room gets 0 to 1. Put the sensor where you want 0, press "this is 0". Then where you want 1, press "this is 1".</p>
+  <div class="row">
+    <button id="cap0">This is 0</button>
+    <label for="lo">0 at</label><input type="number" id="lo" step="any" class="mono">
+    <button id="cap1">This is 1</button>
+    <label for="hi">1 at</label><input type="number" id="hi" step="any" class="mono">
+    <button id="flip" aria-pressed="false">Flip</button>
+  </div>
+  <p class="dim">Flip turns the value upside down: use it when near should mean more and your two ends came out the other way.</p>
+</section>
+
+<section>
+  <h2>Group key</h2>
+  <div class="row">
+    <input type="password" id="key" autocomplete="off" spellcheck="false" aria-label="Group key" style="width: 12em">
+    <span class="dim">Your teacher gives you this. The relay ignores a reading without the right key. This page remembers it on this laptop.</span>
+  </div>
+</section>
+
+<script type="module" src="./lib/commons/bench.js"></script>
+</body>
+</html>

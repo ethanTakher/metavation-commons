@@ -14,6 +14,8 @@ A shared three.js world of the Innovation Commons (the "IC", a school makerspace
 - `world/plan.json` : the source drawing. Walls, doors, rooms and named zones of the IC, in feet. Origin at the outside corner at the bottom left of the sheet. The sheet is drawn with east up: +x runs toward true south and +y toward true east. In three.js put plan x on world X, plan y on world -Z (so north is away from the default camera), height on Y. Use feet as world units or scale uniformly; say which.
 - `groups/groups.json` : the eleven groups (number, piece title, input label, sensor). No student names, ever.
 
+Writing your piece, and connecting your board: see `BENCH.md` (`sandbox.html?g=NN` and `bench.html?g=NN`).
+
 ## The output contract (fixed)
 
 Each group has `groups/NN/output.js` (NN = 01..11) and `groups/NN/group.json`:

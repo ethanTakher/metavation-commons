@@ -1,0 +1,152 @@
+# The live-path check. Run from anywhere:  ~/.venvs/playwright/bin/python tools/check_live.py [port]
+# Starts its own server (port 8760-8769). Tests: the line parser and range mapping, the sandbox (a real group, a broken
+# temporary copy, try again), and bench.html (no board) -> the real relay -> index.html?source=relay.
+# The relay test needs group 3's key from ~/.claude/state/metavation-keys.json (never in the repo); without it that part is skipped.
+import sys, json, os, subprocess, time, shutil
+from playwright.sync_api import sync_playwright
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(REPO); os.makedirs("shots", exist_ok=True)
+PORT = sys.argv[1] if len(sys.argv) > 1 else "8764"
+assert 8760 <= int(PORT) <= 8769
+server = subprocess.Popen([sys.executable, "-m", "http.server", PORT], cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1.0)
+BASE = f"http://localhost:{PORT}/"
+ARGS = ["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist"]
+RELAY = "wss://relay.aaand.space/room/ic"
+ok_all = True
+def say(name, cond, extra=""):
+    global ok_all; ok_all = ok_all and bool(cond)
+    print(("PASS " if cond else "FAIL ") + name + (" :: " + str(extra) if extra != "" else ""))
+def page(b, w, h, q, key=None, **ctx):
+    c = b.new_context(viewport={"width": w, "height": h}, **ctx)
+    if key: c.add_init_script(f"try{{if(!localStorage.getItem('commons.bench.03'))localStorage.setItem('commons.bench.03', JSON.stringify({{key:{json.dumps(key)},lo:0,hi:100,name:'cm'}}))}}catch(e){{}}")
+    pg = c.new_page(); errs, reqs = [], []
+    pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    pg.on("request", lambda r: reqs.append(r.url))
+    pg.goto(BASE + q); return pg, errs, reqs
+def local_only(reqs): return [u for u in reqs if not (u.startswith(BASE) or u.startswith("data:") or u.startswith("blob:"))]
+TMP = os.path.join(REPO, "groups", "ZZ-test")
+TEMPLATE = open("groups/TEMPLATE/output.js").read()
+def tmp(src, name="output.js"):
+    os.makedirs(TMP, exist_ok=True); open(os.path.join(TMP, name), "w").write(src)
+try:
+  with sync_playwright() as p:
+    b = p.chromium.launch(args=ARGS)
+    # ---- plain functions ----
+    pg, errs, _ = page(b, 600, 400, "bench.html?g=3")
+    r = pg.evaluate("""async () => { const m = await import('./lib/commons/bench-core.js');
+      const lines = ['cm 23.6','cm: 23.6','vol=12','motion 1\\r','  cm   -3 ','cm','23.6','cm 23.6 x','hello world','','cm .5','cm 1e3','Distance: 12.5cm'];
+      const parsed = lines.map(l => m.parseLine(l));
+      const map = [[50,0,100,false],[-5,0,100,false],[500,0,100,false],[10,100,0,false],[10,0,100,true],[7,7,7,false],[NaN,0,1,false],[30,100,10,false]].map(a => m.mapRange(...a));
+      const s = [ m.shouldSend({now:1000,lastAt:null,lastV:0,v:0}), m.shouldSend({now:1030,lastAt:1000,lastV:0,v:0.5}), m.shouldSend({now:1070,lastAt:1000,lastV:0,v:0.5}),
+        m.shouldSend({now:1500,lastAt:1000,lastV:0.5,v:0.5}), m.shouldSend({now:1950,lastAt:1000,lastV:0.5,v:0.5}) ];
+      return {parsed, map, s}; }""")
+    P = r["parsed"]
+    say("parser: good lines", P[0] == {"name":"cm","value":23.6} and P[1] == {"name":"cm","value":23.6} and P[2] == {"name":"vol","value":12} and P[3] == {"name":"motion","value":1} and P[4] == {"name":"cm","value":-3} and P[10] == {"name":"cm","value":0.5}, P[:5])
+    say("parser: junk lines ignored", all(P[i] is None for i in (5,6,7,8,9,11,12)), [P[i] for i in (5,6,7,8,9,11,12)])
+    say("range map", r["map"] == [0.5, 0, 1, 0.9, 0.9, 0, 0, 0.7777777777777778] or all(abs(a-c) < 1e-9 for a, c in zip(r["map"], [0.5, 0, 1, 0.9, 0.9, 0, 0, 7/9])), r["map"])
+    say("publish rule: first yes, <66ms no, moved yes, still@500ms no, still@950ms yes", r["s"] == [True, False, True, False, True], r["s"])
+    # relay door fallback: first address is dead, second is real
+    r = pg.evaluate("""() => new Promise(res => { import('./lib/commons/bench-core.js').then(m => { const log = [];
+      const c = m.openRelay(['wss://127.0.0.1:9/dead', %s], { onStatus: (s, d) => { log.push(s + ' ' + d); if (s === 'open') { c.close(); res(log); } } });
+      setTimeout(() => { c.close(); res(log.concat('TIMEOUT')); }, 15000); }); })""" % json.dumps(RELAY))
+    say("relay: dead first address, falls back to the second", r[-1] == "open " + RELAY, r)
+    pg.context.close()
+
+    # ---- sandbox: a real group ----
+    pg, errs, reqs = page(b, 1280, 800, "sandbox.html?g=3"); pg.wait_for_timeout(4000)
+    s = pg.evaluate("({s:__sandbox.state,f:__sandbox.frames,e:__sandbox.error})"); pg.wait_for_timeout(500); s2 = pg.evaluate("__sandbox.frames")
+    say("sandbox g=3: loads, frames advance, no errors", s["s"] == "ok" and s2 > s["f"] and not errs, [s, s2, errs])
+    pg.evaluate("__sandbox.set(1)"); pg.wait_for_timeout(1500)
+    say("sandbox: slider drives the value", pg.evaluate("__sandbox.value") > 0.95 and pg.inner_text("#read") == "1.00", pg.inner_text("#read"))
+    pg.screenshot(path="shots/sandbox-03.png")
+    pg.evaluate("__sandbox.set(0)"); pg.click("#breathe"); pg.wait_for_timeout(3000); v1 = pg.evaluate("__sandbox.value"); pg.wait_for_timeout(2500); v2 = pg.evaluate("__sandbox.value")
+    say("sandbox: breathe moves the value", v1 != v2 and pg.get_attribute("#breathe", "aria-pressed") == "true", [round(v1, 3), round(v2, 3)])
+    say("sandbox: no outside requests", local_only(reqs) == [], local_only(reqs))
+    pg.context.close()
+    # phone, held upright
+    pg, errs, _ = page(b, 390, 844, "sandbox.html?g=3", is_mobile=True, has_touch=True, device_scale_factor=2); pg.wait_for_timeout(3500)
+    pg.evaluate("__sandbox.set(0.8)"); pg.wait_for_timeout(1200)
+    box = pg.evaluate("(()=>{const p=document.getElementById('panel').getBoundingClientRect(); return [p.bottom<=innerHeight+1, document.documentElement.scrollWidth<=innerWidth, p.height]})()")
+    say("sandbox phone 390x844: panel on screen, no sideways scroll, no errors", box[0] and box[1] and not errs, [box, errs])
+    pg.screenshot(path="shots/sandbox-phone-390.png"); pg.context.close()
+
+    # ---- sandbox: errors and try again (a temporary copy, never a real group folder) ----
+    tmp(json.dumps({"g": 0, "piece": "Test piece", "place": "centre", "input": "cm", "hue": 120, "facing": 90}), "group.json")
+    bad_make = TEMPLATE.replace("const color = new THREE.Color", "undefinedFunction();\n  const color = new THREE.Color")
+    tmp(bad_make)
+    line_make = bad_make.split("\n").index("  undefinedFunction();") + 1
+    pg, errs, _ = page(b, 1280, 800, "sandbox.html?g=ZZ-test"); pg.wait_for_timeout(2500)
+    shown = pg.is_visible("#err"); msg = pg.inner_text("#err-msg"); where = pg.inner_text("#err-where"); code = pg.inner_text("#err-code")
+    say("error panel: make() throws -> message and line shown", shown and "undefinedFunction" in msg and f"line {line_make}" in where and "undefinedFunction();" in code, [msg, where])
+    pg.screenshot(path="shots/sandbox-error.png")
+    tmp(TEMPLATE); pg.click("#retry"); pg.wait_for_timeout(1800)
+    s = pg.evaluate("({s:__sandbox.state,t:__sandbox.tries,f:__sandbox.frames})")
+    say("try again: fixed file loads without a page reload", s["s"] == "ok" and s["t"] == 2 and not pg.is_visible("#err"), s)
+    bad_up = TEMPLATE.replace("const tall =", "null.x;\n      const tall =")
+    tmp(bad_up); pg.evaluate("__sandbox.retry()"); pg.wait_for_timeout(1800)
+    line_up = bad_up.split("\n").index("      null.x;") + 1
+    say("error panel: update() throws -> shown with line", pg.is_visible("#err") and f"line {line_up}" in pg.inner_text("#err-where") and "In update()" in pg.inner_text("#err-where"), [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
+    tmp(TEMPLATE.replace("export function make({ THREE, anchor, hue }) {", "export function make({ THREE, anchor, hue } {")); pg.click("#retry"); pg.wait_for_timeout(1500)
+    say("error panel: syntax error -> shown, says to look at the console", pg.is_visible("#err") and "F12" in pg.inner_text("#err-where"), [pg.inner_text("#err-msg"), pg.inner_text("#err-where")])
+    tmp("export const x = 1;"); pg.click("#retry"); pg.wait_for_timeout(1000)
+    say("error panel: no make() -> plain sentence", pg.is_visible("#err") and "make" in pg.inner_text("#err-msg"), pg.inner_text("#err-msg"))
+    tmp(TEMPLATE); pg.click("#retry"); pg.wait_for_timeout(1500)
+    say("try again recovers after the syntax and no-make errors too", pg.evaluate("__sandbox.state") == "ok" and not pg.is_visible("#err"))
+    pg.context.close()
+    pg, errs, _ = page(b, 390, 844, "sandbox.html?g=ZZ-test", is_mobile=True); tmp(bad_make); pg.reload(); pg.wait_for_timeout(2500)
+    r = pg.evaluate("(()=>{const e=document.getElementById('err').getBoundingClientRect();return [e.left>=0,e.right<=innerWidth,document.documentElement.scrollWidth<=innerWidth]})()")
+    say("error panel fits a 390 wide phone", all(r), r); pg.screenshot(path="shots/sandbox-error-phone.png"); pg.context.close()
+
+    # ---- bench -> relay -> world ----
+    kp = os.path.expanduser("~/.claude/state/metavation-keys.json")
+    if not os.path.exists(kp): print("SKIP relay end-to-end: no key file"); 
+    else:
+      key = json.load(open(kp))["3"]
+      bp, berrs, breqs = page(b, 1280, 800, "bench.html?g=3", key=key); bp.wait_for_timeout(2500)
+      say("bench g=3: name from group.json, relay connected", bp.inner_text("#relay") == "connected" and bp.input_value("#name") == "cm" and bp.inner_text("#piece") != "", [bp.inner_text("#relay"), bp.input_value("#name"), bp.inner_text("#piece")])
+      bp.click("#m-slider")
+      wp, werrs, _ = page(b, 1280, 800, f"index.html?source=relay&url={RELAY}&focus=3&still=1"); wp.wait_for_timeout(3000)
+      for want in (0.0, 0.37, 0.9, 0.12):
+          bp.evaluate(f"(()=>{{const s=document.getElementById('slider');s.value={want};s.dispatchEvent(new Event('input'))}})()"); wp.wait_for_timeout(2500)
+          got = wp.evaluate("__commons.values[3]"); shown = bp.inner_text("#val")
+          say(f"relay end to end: bench slider {want} -> world value[3]", abs(got - want) < 0.02 and shown == f"{want:.2f}", f"bench shows {shown}, world reads {got:.4f}")
+      st = wp.evaluate("__commons.source + ' / ' + (document.getElementById('source').textContent)")
+      bp.evaluate("(()=>{const s=document.getElementById('slider');s.value=0.9;s.dispatchEvent(new Event('input'))})()"); wp.wait_for_timeout(2500)
+      bp.screenshot(path="shots/bench-03.png"); wp.screenshot(path="shots/world-relay-03.png")
+      say("world source line reads live", "live" in st, st)
+      # publish rate: still for 6 s, then moving for 5 s
+      bp.evaluate("__bench.sent.length = 0"); bp.wait_for_timeout(6000); still = bp.evaluate("__bench.sent.slice()")
+      gaps = [b2 - a for a, b2 in zip(still, still[1:])]
+      say("unchanged value is republished: 6 s still", len(still) >= 6 and max(gaps) <= 1100, [len(still), max(gaps) if gaps else None])
+      bp.evaluate("__bench.sent.length = 0")
+      bp.evaluate("(()=>{let i=0;window.__t=setInterval(()=>{const s=document.getElementById('slider');s.value=(Math.sin(i++/3)+1)/2;s.dispatchEvent(new Event('input'))},10)})()"); bp.wait_for_timeout(5000)
+      bp.evaluate("clearInterval(window.__t)"); mv = bp.evaluate("__bench.sent.slice()")
+      sec = {}; [sec.__setitem__(int(t // 1000), sec.get(int(t // 1000), 0) + 1) for t in mv]
+      say("moving value is capped at 15 a second", max(sec.values()) <= 16 and len(mv) > 40, [len(mv), max(sec.values())])
+      # a board, simulated by playing lines into the page's own line reader
+      bp.click("#m-board"); bp.evaluate("document.getElementById('lo').value=0;document.getElementById('hi').value=200;document.getElementById('lo').dispatchEvent(new Event('input'));document.getElementById('hi').dispatchEvent(new Event('input'))")
+      bp.evaluate("(()=>{for (const l of ['cm 20','junk line','motion 1','cm 50']) __bench.feed(l); window.__f=setInterval(()=>__bench.feed('cm 50'),200)})()")
+      names = bp.evaluate("[...document.querySelectorAll('#name option')].map(o=>o.value)")
+      bp.wait_for_timeout(2500)
+      say("board lines (played in, no real board): name list, value 50 of 0..200 -> 0.25", set(names) >= {"cm", "motion"} and bp.inner_text("#val") == "0.25", [names, bp.inner_text("#val")])
+      wp.wait_for_timeout(1500); got = wp.evaluate("__commons.values[3]")
+      say("board value reaches the world", abs(got - 0.25) < 0.02, round(got, 4))
+      bp.click("#flip"); bp.wait_for_timeout(1200); say("flip: 0.25 -> 0.75", bp.inner_text("#val") == "0.75", bp.inner_text("#val"))
+      bp.evaluate("clearInterval(window.__f)"); bp.reload(); bp.wait_for_timeout(1000)
+      say("range and flip remembered per group", bp.input_value("#hi") == "200" and bp.get_attribute("#flip", "aria-pressed") == "true", [bp.input_value("#lo"), bp.input_value("#hi")])
+      say("bench/world: no outside requests, no console errors", local_only(breqs) == [] and not berrs and not werrs, [local_only(breqs), berrs, werrs])
+      bp.context.close(); wp.context.close()
+      # a wrong key is refused, said plainly
+      wk, werr, _ = page(b, 1280, 800, "bench.html?g=3", key="wrong"); wk.wait_for_timeout(500)
+      wk.click("#m-slider"); wk.wait_for_timeout(2500)
+      say("wrong key: bench says the relay refused it", "refused" in wk.inner_text("#relay"), wk.inner_text("#relay")); wk.context.close()
+    # no Web Serial: says so, slider still offered
+    c = b.new_context(viewport={"width": 1280, "height": 800}); c.add_init_script("Object.defineProperty(navigator,'serial',{value:undefined,configurable:true}); delete Navigator.prototype.serial;")
+    pg = c.new_page(); pg.goto(BASE + "bench.html?g=3"); pg.wait_for_timeout(800)
+    say("no Web Serial: one-sentence notice, slider shown, Board button off", pg.is_visible("#noserial") and pg.is_visible("#slider") and pg.is_disabled("#m-board"), pg.inner_text("#noserial")); c.close()
+    b.close()
+finally:
+  shutil.rmtree(TMP, ignore_errors=True); server.terminate()
+print("ALL PASS" if ok_all else "SOME FAILED"); sys.exit(0 if ok_all else 1)

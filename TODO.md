@@ -19,12 +19,20 @@ Paused 2026-11-30. The look is settled: a dark room, one warm white light per gr
 ## Not yet tested
 
 - A real iPhone and Safari on it. The WebKit pass in `tools/check.py` is the desktop build.
-- The live relay from the school network.
-- A real board on a cable.
+- The live relay from the school network (the bench and the world were tested from a home network only, against the real relay).
+- A real board on a cable. Web Serial itself (Connect, reading lines, the 2-second retry when the cable is pulled) has never run against hardware; only the line parser and range mapping were tested, with sample lines.
+- Chrome on a school laptop for the bench page, and Safari/Firefox for the "no Web Serial" notice (tested in Chromium with `navigator.serial` removed).
+- The bench page's reconnect after the relay drops mid-session (the code is the relay's own snippet pattern, not exercised here).
+- `sandbox.html` on a real phone (tested in emulated 390 x 844 only).
 - Any headset.
+
+## Built 2026-12-02, on branch `live-path`
+
+- `sandbox.html?g=NN`, `bench.html?g=NN`, `BENCH.md` (student steps), `tools/check_live.py` (the check; needs group 3's key from the relay's key file to run the relay part).
+- Open: the bench needs each group's relay key typed in once per laptop (the relay refuses a reading without it). Decide how keys reach students.
+- Open: a syntax error in `output.js` has no line number in the sandbox (the browser does not give one to a page); the panel sends the student to the Console.
 
 ## Not started
 
 - The room is empty. Machine and bench positions come from the scan of the building, and that walk has not been done.
-- The live path: bench page (board to browser to relay), `sandbox.html?g=NN`, the relay source in a class setting. A reading older than five seconds counts as offline, so the bench page must republish an unchanged reading every second or two.
 - What each input and output means. That question is open on purpose.
