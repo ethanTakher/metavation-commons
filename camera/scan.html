@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera to room: how far along is the face scan</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 16px 20px 30px; background: #0b0b0d; color: #d8d8d8; font: 15px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; color: #f2f2f2; }
+  #say { margin: 0 0 12px; color: #e6c860; min-height: 1.4em; }
+  .cols { display: grid; grid-template-columns: minmax(240px, 420px) 1fr; gap: 18px; align-items: start; }
+  .stage { position: relative; }
+  video, canvas { width: 100%; display: block; border-radius: 6px; transform: scaleX(-1); }   /* mirrored, like a mirror */
+  canvas { position: absolute; left: 0; top: 0; height: 100%; }
+  #reading { font: 600 34px/1.2 ui-monospace, Menlo, monospace; color: #f2f2f2; }
+  iframe { width: 100%; height: 820px; border: 1px solid #2a2a2e; border-radius: 6px; background: #0b0b0d; }
+  @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } .stage { max-width: 360px; } }
+</style>
+</head>
+<body>
+
+<h1>Camera &middot; group <span id="gnum"></span></h1>
+<p id="say">Starting.</p>
+
+<div class="cols">
+  <div>
+    <div class="stage"><video id="video" autoplay playsinline muted></video><canvas id="marks"></canvas></div>
+    <p>What this page prints: <span id="reading">-</span></p>
+  </div>
+  <!-- The bench page, the same one a board group uses. It sits in a frame and waits for lines. -->
+  <iframe id="bench" title="Bench page"></iframe>
+</div>
+
+<script type="module">
+// ─────────────────────────────────────────────────────────────────────────────
+// A CAMERA IN PLACE OF A BOARD.
+//
+// A board prints one line per reading down a cable:      cm 23.6
+// This page prints one line per reading to the bench:    scan 0.31
+//
+// The bench page does the rest, exactly as it does for a board: you type your
+// group key into it, set "This is 0" and "This is 1", and it sends your number
+// to the room.
+//
+// The camera's picture never leaves this laptop. Only the one number does.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// The face model. Its code and its file come from these addresses every time the page loads.
+const MODEL_CODE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODEL_FILE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+// 1. YOUR GROUP NUMBER.
+const GROUP = 11;
+
+// 2. THE BENCH PAGE, in the frame.
+const BENCH = 'https://flyinthelyceum.github.io/metavation-commons/bench.html';
+const bench = document.getElementById('bench');
+bench.src = BENCH + '?g=' + GROUP;
+document.getElementById('gnum').textContent = GROUP;
+
+// print() is this page's Serial.println(). A name, a space, a number.
+function print(name, number) {
+  bench.contentWindow.postMessage(name + ' ' + number, new URL(BENCH).origin);
+  document.getElementById('reading').textContent = name + ' ' + number;
+}
+
+const say = words => { document.getElementById('say').textContent = words; };
+const video = document.getElementById('video');
+const marks = document.getElementById('marks');
+
+// The bench page takes lines only from a page on this laptop (or on the room's own site). Anywhere else, stop and say so.
+const here = location.hostname;
+if (location.protocol === 'file:' || !(here === 'localhost' || here === '127.0.0.1' || location.origin === new URL(BENCH).origin)) {
+  say('Open this page as http://localhost:8000/board/camera.html. Opened from a file or from another address, the bench page will not listen to it.');
+  throw new Error('wrong address');
+}
+
+// 3. THE CAMERA.
+try {
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+  await video.play();
+} catch (error) {
+  if (error.name === 'NotAllowedError') say('The camera is blocked. Allow it for this page (the icon at the right end of the address bar), then reload.');
+  else say('No camera found, or another program has it. Close Zoom, FaceTime and Photo Booth, then reload.');
+  throw error;
+}
+
+// 4. THE MODEL. It finds 478 points on a face in each frame of the video.
+let faces;
+try {
+  say('Loading the face model.');
+  const { FaceLandmarker, FilesetResolver } = await import(MODEL_CODE + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(MODEL_CODE + '/wasm');
+  faces = await FaceLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: MODEL_FILE },
+    runningMode: 'VIDEO',
+    numFaces: 1,
+  });
+} catch (error) {
+  say('The face model did not load. Check the wifi. If this network blocks the address, tell your teacher.');
+  throw error;
+}
+
+// How long a face has to stay in view for a whole scan, in seconds.
+const SCAN_SECONDS = 3;
+let progress = 0;                 // 0 = no scan yet, 1 = the scan is finished
+let before = performance.now();   // when the last frame was, to know how much time passed
+
+// 5. EVERY FRAME: find the face, measure it, print ONE number.
+function frame() {
+  requestAnimationFrame(frame);
+  if (video.readyState < 2) return;                       // the camera has no picture yet
+  const found = faces.detectForVideo(video, performance.now());
+  const points = found.faceLandmarks[0];
+
+  const now = performance.now();
+  const seconds = Math.min((now - before) / 1000, 0.1);   // time since the last frame (a window that was hidden does not count)
+  before = now;
+
+  // ▼▼▼ THIS IS THE LINE. This is where a face becomes your number. ▼▼▼
+  // A face in view fills the scan a little more each frame. A face that leaves empties it.
+  if (points) progress = Math.min(1, progress + seconds / SCAN_SECONDS);
+  else progress = 0;
+  // ▲▲▲ 0 means nobody is being scanned. 1 means the scan is finished. ▲▲▲
+
+  say(points ? (progress < 1 ? 'Scanning. Hold still.' : 'Scan finished.') : 'No face in view.');
+  print('scan', progress.toFixed(3));
+  draw(points);
+}
+
+// A line that travels down the face as the scan fills, so you can see the number.
+// Point 10 is the top of the forehead, 152 the chin, 234 and 454 the two sides of the face.
+function draw(points) {
+  marks.width = video.videoWidth; marks.height = video.videoHeight;
+  const pen = marks.getContext('2d');
+  pen.clearRect(0, 0, marks.width, marks.height);
+  if (!points) return;
+  const top = points[10].y * marks.height, bottom = points[152].y * marks.height;
+  const left = points[234].x * marks.width, right = points[454].x * marks.width;
+  const y = top + (bottom - top) * progress;
+  pen.strokeStyle = '#ffd24a'; pen.lineWidth = 3;
+  pen.beginPath(); pen.moveTo(left, y); pen.lineTo(right, y); pen.stroke();
+}
+
+frame();
+</script>
+</body>
+</html>

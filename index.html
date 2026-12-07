@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Meta-vation Commons</title>
 <link rel="icon" href="data:,">
+<!-- Student pieces run on this page. This line lets the page talk to itself and to the relay, and to nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: wss://relay.aaand.space wss://metavation-relay.metavation-relay.workers.dev ws://localhost:* ws://127.0.0.1:*; form-action 'none'; base-uri 'none'">
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: #020203; color: #b9b9b9; overflow: hidden;

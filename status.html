@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is in the room - Meta-vation Commons</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./lib/commons/tools.css">
+<style>
+  body { padding: 16px 20px 40px; max-width: 860px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  header a { color: var(--dim); }
+  #top { padding: 14px 0 6px; }
+  #top p { max-width: 62ch; }
+  .g { display: grid; grid-template-columns: 2.2em 1fr; gap: 2px 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .g .n { color: var(--dim); font-size: 20px; line-height: 1.15; }
+  .g .t { font-size: 17px; }
+  .g .s { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+  .g .why { grid-column: 2; margin-top: 4px; padding: 8px 12px; border-left: 2px solid #c9573e; color: #ffb9a8; background: #170d0b; overflow-wrap: anywhere; }
+  .g .note { grid-column: 2; color: var(--dim); }
+  #fail { color: #ff9a82; }
+</style>
+</head>
+<body>
+<header>
+  <h1>What is in the room</h1>
+  <a href="./?source=relay&url=wss://relay.aaand.space/room/ic">Open the room</a>
+</header>
+
+<div id="top">
+  <p>Every ten minutes the collector reads each group's <span class="mono">main</span> branch. A merged <span class="mono">output.js</span> that runs goes into the room. One that does not run stays out, the station keeps what it had, and the reason is written here.</p>
+  <p class="dim" id="when"></p>
+  <p id="fail"></p>
+</div>
+
+<div id="list"></div>
+
+<script>
+// Reads groups/status.json, the collector's own record, and lays it out. Nothing else.
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const time = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+
+fetch('./groups/status.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(s => {
+  const bits = [];
+  if (s.frozen) bits.push('The room froze ' + time(s.frozen_at) + '. Nothing merged after that is collected.');
+  else if (s.freeze_at) bits.push('The room freezes ' + time(s.freeze_at) + '.');
+  if (s.changed_at) bits.push('Last change ' + time(s.changed_at) + '.');
+  document.getElementById('when').textContent = bits.join(' ');
+  const list = document.getElementById('list');
+  for (const g of s.groups || []) {
+    const row = el('div', 'g');
+    row.append(el('div', 'n mono', String(g.g)), el('div', 't', g.piece || ''));
+    const line = el('div', 's');
+    if (g.showing === 'piece') {
+      line.append(el('span', 'pill good', 'its own piece'), el('span', 'dim', 'commit ' + g.commit + ', merged ' + time(g.committed)));
+    } else {
+      line.append(el('span', 'pill wait', 'stand-in'));
+    }
+    row.append(line);
+    if (g.note) row.append(el('div', 'note', g.note.charAt(0).toUpperCase() + g.note.slice(1) + '.'));
+    if (g.problem) row.append(el('div', 'why', 'Commit ' + g.problem.commit + ' was not let in, ' + time(g.problem.when) + '. ' + g.problem.why));
+    list.append(row);
+  }
+}).catch(e => { document.getElementById('fail').textContent = 'Could not read the record (' + e.message + '). Reload in a minute.'; });
+</script>
+</body>
+</html>

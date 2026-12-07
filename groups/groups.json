@@ -1,16 +1,16 @@
 {
-  "note": "Eleven Sensor Layer groups. No student names here: this file is public. 'piece' is the wall-label title where one exists. 'input' is the reading each sketch already prints.",
+  "note": "The eleven groups of fall 2026 and the title of each piece. No student names here: this file is public. 'input' is the reading name the bench page looks for first.",
   "groups": [
-    {"g": 1,  "piece": "Don't Leave",                "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 2,  "piece": "Motions",                    "input": "motion", "sensor": "motion (PIR)"},
-    {"g": 3,  "piece": "It Sees You, It Names You",  "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 4,  "piece": "Press-sure!",                "input": "cm",     "sensor": "ultrasonic distance and keypad"},
-    {"g": 5,  "piece": "AAAAAH",                     "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 6,  "piece": "Sound Up",                   "input": "vol",    "sensor": "microphone"},
-    {"g": 7,  "piece": "The Doorman",                "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 8,  "piece": "Group 8",                    "input": "cm",     "sensor": "ultrasonic distance, microphone, touch"},
-    {"g": 9,  "piece": "The Doorman (blue)",         "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 10, "piece": "Group 10",                   "input": "cm",     "sensor": "ultrasonic distance"},
-    {"g": 11, "piece": "Distance Names",             "input": "cm",     "sensor": "ultrasonic distance"}
+    {"g": 1, "piece": "Pour", "input": "cm", "sensor": "tilt of a tray"},
+    {"g": 2, "piece": "Mindless Color", "input": "key", "sensor": "keypad"},
+    {"g": 3, "piece": "Ouroboros Portal", "input": "cm", "sensor": "ultrasonic distance"},
+    {"g": 4, "piece": "The Digital Ripple", "input": "cm", "sensor": "ultrasonic distance"},
+    {"g": 5, "piece": "Neural Bloom", "input": "mouth", "sensor": "camera: how open a mouth is"},
+    {"g": 6, "piece": "Speak to Score!", "input": "vol", "sensor": "microphone"},
+    {"g": 7, "piece": "Noise Complaint", "input": "vol", "sensor": "microphone"},
+    {"g": 8, "piece": "Open Sesame", "input": "cm", "sensor": "ultrasonic distance"},
+    {"g": 9, "piece": "Lights Out", "input": "cm", "sensor": "two boards, near or far"},
+    {"g": 10, "piece": "The Characterverse", "input": "cm", "sensor": "ultrasonic distance"},
+    {"g": 11, "piece": "Brophy Hall (of fame)", "input": "scan", "sensor": "camera: a face scan's progress"}
   ]
 }

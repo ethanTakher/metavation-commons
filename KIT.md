@@ -13,8 +13,9 @@ A shared three.js world of the Innovation Commons (the "IC", a school makerspace
 - `world/stations.json` : the eleven places a group can claim, at least 16 feet apart, each with a number and a plain compass name ("centre", "east floor"). A group claims a station, not a raw zone. Two groups cannot share one: the later claim is moved to the first free station.
 - `world/plan.json` : the source drawing. Walls, doors, rooms and named zones of the IC, in feet. Origin at the outside corner at the bottom left of the sheet. The sheet is drawn with east up: +x runs toward true south and +y toward true east. In three.js put plan x on world X, plan y on world -Z (so north is away from the default camera), height on Y. Use feet as world units or scale uniformly; say which.
 - `groups/groups.json` : the eleven groups (number, piece title, input label, sensor). No student names, ever.
+- `groups/NN/output.js` is written by the collector (`collector/collect.py`) from each group's own repo: see `README.md`. `groups/NN/standin.js` is the placeholder a station shows until its group has merged a file that runs. `groups/status.json` is the collector's record, shown by `status.html`.
 
-Writing your piece, and connecting your board: see `BENCH.md` (`sandbox.html?g=NN` and `bench.html?g=NN`).
+Writing your piece, connecting your board or your camera, and how a merged file reaches the room: see `BENCH.md` (`sandbox.html?g=NN` and `bench.html?g=NN`).
 
 ## The output contract (fixed)
 

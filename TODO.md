@@ -20,7 +20,7 @@ Paused 2026-11-30. The look is settled: a dark room, one warm white light per gr
 
 - A real iPhone and Safari on it. The WebKit pass in `tools/check.py` is the desktop build.
 - The live relay from the school network (the bench and the world were tested from a home network only, against the real relay).
-- A real board on a cable. Web Serial itself (Connect, reading lines, the 2-second retry when the cable is pulled) has never run against hardware; only the line parser and range mapping were tested, with sample lines.
+- A real board on a cable. Web Serial itself (Connect, reading lines, the 2-second retry when the cable is pulled) has never run against hardware; only the line parser and range mapping were tested, with sample lines. The test is in `BOARD-TEST.md`.
 - Chrome on a school laptop for the bench page, and Safari/Firefox for the "no Web Serial" notice (tested in Chromium with `navigator.serial` removed).
 - The bench page's reconnect after the relay drops mid-session (the code is the relay's own snippet pattern, not exercised here).
 - `sandbox.html` on a real phone (tested in emulated 390 x 844 only).
@@ -31,6 +31,13 @@ Paused 2026-11-30. The look is settled: a dark room, one warm white light per gr
 - `sandbox.html?g=NN`, `bench.html?g=NN`, `BENCH.md` (student steps), `tools/check_live.py` (the check; needs group 3's key from the relay's key file to run the relay part).
 - Open: the bench needs each group's relay key typed in once per laptop (the relay refuses a reading without it). Decide how keys reach students.
 - Open: a syntax error in `output.js` has no line number in the sandbox (the browser does not give one to a page); the panel sends the student to the Console.
+
+## Built 2026-12-07
+
+- The collector (`collector/collect.py`, spec in `specs/`): each group's merged `output.js` goes into the room every ten minutes, after a check in a headless browser. `status.html` shows what each station holds and why a file was kept out. The room freezes Wed 12-16 6:00 PM.
+- A camera in place of a board: the bench page takes lines from a page that holds it in a frame. Examples in `camera/`.
+- `index.html` carries a content security policy, so a piece can talk to this site and the relay and to nothing else.
+- Still not tested: a real board on a cable (`BOARD-TEST.md`), a real camera and a real face on a school laptop, and the face model's two addresses from the school network.
 
 ## Not started
 

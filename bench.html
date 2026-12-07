@@ -21,6 +21,7 @@
   .modes button { border-radius: 4px 0 0 4px; } .modes button + button { border-radius: 0 4px 4px 0; margin-left: -1px; }
   #msg { min-height: 1.4em; color: #e6c860; }
   #noserial { border: 1px solid #a58a2e; border-radius: 6px; padding: 10px 14px; color: #e6c860; margin-top: 12px; }
+  body.embedded { padding: 10px 14px 18px; } body.embedded .num { font-size: clamp(36px, 8vw, 60px); } body.embedded #intro { display: none; }
   [hidden] { display: none !important; }
   @media (max-width: 560px) { .big { grid-template-columns: 1fr; } }
 </style>
@@ -31,13 +32,13 @@
   <div><span id="piece"></span></div>
 </header>
 
-<p class="dim" style="margin-top:12px">This page sends your number to the room through the relay, a small server on the internet that every copy of the room listens to.</p>
+<p class="dim" id="intro" style="margin-top:12px">This page sends your number to the room through the relay, a small server on the internet that every copy of the room listens to.</p>
 
 <div id="noserial" hidden>This browser cannot read a board. Open this page in Chrome on a laptop. You can still test with the slider.</div>
 
 <div class="status">
   <span>Relay <span id="relay" class="pill wait">starting</span></span>
-  <span id="boardwrap">Board <span id="board" class="pill wait">not connected</span></span>
+  <span id="boardwrap"><span id="boardword">Board</span> <span id="board" class="pill wait">not connected</span></span>
   <span class="dim mono" id="sent"></span>
 </div>
 <div id="msg" role="status"></div>
@@ -50,17 +51,20 @@
 <section>
   <h2>Where the value comes from</h2>
   <div class="row modes" role="group" aria-label="Source">
-    <button id="m-board">Board</button><button id="m-slider">No board (slider)</button>
+    <button id="m-board">Board</button><button id="m-page" hidden>Camera page</button><button id="m-slider">No board (slider)</button>
   </div>
   <div id="boardui">
-    <div class="row">
+    <div class="row" id="connectrow">
       <button id="connect">Connect</button>
       <span class="dim">Pick the board's port in the box Chrome shows. Speed is 115200.</span>
+    </div>
+    <div class="row" id="pagerow" hidden>
+      <span class="dim">The page around this one sends the readings. It hands this page one line at a time, like a board on a cable.</span>
     </div>
     <div class="row">
       <label for="name">Reading name</label>
       <select id="name"></select>
-      <span class="dim">A line from the board looks like <span class="mono">cm 23.6</span>: a name, a space, a number. The name is the first word.</span>
+      <span class="dim">A line looks like <span class="mono">cm 23.6</span>: a name, a space, a number. The name is the first word.</span>
     </div>
   </div>
   <div id="sliderui" hidden>
@@ -82,7 +86,7 @@
   <p class="dim">Flip turns the value upside down: use it when near should mean more and your two ends came out the other way.</p>
 </section>
 
-<section>
+<section id="keysec">
   <h2>Group key</h2>
   <div class="row">
     <input type="password" id="key" autocomplete="off" spellcheck="false" aria-label="Group key" style="width: 12em">
