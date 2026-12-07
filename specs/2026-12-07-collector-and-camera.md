@@ -41,6 +41,7 @@ Written 2026-12-07. Two assignments went live this morning (It Senses, due Mon 1
 | One group repo cannot be read (network, or `output.js` is a folder) | That group is skipped or refused. The others go ahead. A repo that cannot be fetched makes the run exit non-zero after the others are published. |
 | The headless browser will not start, or the room fails with no new file in it | Nothing is published. Exit non-zero. Not counted against any group. |
 | The push fails | Exit non-zero. The next run tries again. |
+| GitHub is slow to publish the site | The files are on `main` but the page lags. On 2026-12-07 a GitHub Actions outage held the first deployment in a queue for about ten minutes. Nothing to do but wait; `status.html` is served by the same site, so it lags with the room and never claims more than the room shows. |
 | The job stops running | It touches a heartbeat file on every good run. `job-health.py` reads that file for the morning brief and the status board. `status.html` shows when the room last changed. No text message is sent: collector failures are not on the list of things allowed to text. |
 | The mini is off at the freeze | The first run after it comes back still collects the 18:00:00 state. |
 | Two runs at once | A lock file. The second exits quietly. |

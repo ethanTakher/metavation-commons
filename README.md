@@ -45,7 +45,7 @@ The collector runs on the teacher's Mac mini (launchd job `com.jared.metavation-
 ~/labnode-scripts/cron/metavation-collect.sh --ignore-freeze  collect after the freeze
 ```
 
-The log is `~/services/metavation-collector/collect.log`. A run that fails as a whole exits non-zero and shows in the morning brief and on the status board's Jobs lane. A file that is kept out is not a failed run.
+Copies of the launchd job and its wrapper are in `collector/launchd/` for the record; the ones that run live on the mini. The log is `~/services/metavation-collector/collect.log`. A run that fails as a whole exits non-zero and shows in the morning brief and on the status board's Jobs lane. A file that is kept out is not a failed run.
 
 The freeze time is `freeze_at` in `collector/config.json`.
 
