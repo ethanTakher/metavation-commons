@@ -1,0 +1,79 @@
+{
+ "groups": [
+  {
+   "g": 1,
+   "showing": "piece",
+   "commit": "2cad752",
+   "committed": "2026-12-04T10:47:38-07:00",
+   "blob": "b87cb1ffc9ca46e07d21efb182ce04b0608a7eb3",
+   "published": "2026-12-07T12:35:48-07:00",
+   "piece": "Pour"
+  },
+  {
+   "g": 2,
+   "showing": "piece",
+   "commit": "984274b",
+   "committed": "2026-12-04T10:26:05-07:00",
+   "blob": "4d661f191c71fa0e569d2183028efb316f3e2045",
+   "published": "2026-12-07T12:35:48-07:00",
+   "piece": "Mindless Color"
+  },
+  {
+   "g": 3,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Ouroboros Portal"
+  },
+  {
+   "g": 4,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "The Digital Ripple"
+  },
+  {
+   "g": 5,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Neural Bloom"
+  },
+  {
+   "g": 6,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Speak to Score!"
+  },
+  {
+   "g": 7,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Noise Complaint"
+  },
+  {
+   "g": 8,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Open Sesame"
+  },
+  {
+   "g": 9,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Lights Out"
+  },
+  {
+   "g": 10,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "The Characterverse"
+  },
+  {
+   "g": 11,
+   "showing": "standin",
+   "note": "nothing merged yet: main holds the starter file",
+   "piece": "Brophy Hall (of fame)"
+  }
+ ],
+ "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
+ "freeze_at": "2026-12-16T18:00:00-07:00",
+ "changed_at": "2026-12-07T12:35:48-07:00"
+}
