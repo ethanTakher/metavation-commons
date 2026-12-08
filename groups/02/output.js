@@ -44,34 +44,123 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function make({ THREE, anchor, hue }) {
+  const count = 24;
+  const baseCohesionRadius = 3.2;
+  const maxSpeed = 1.3;
+  const maxForce = 2.4;
+  const up = new THREE.Vector3(0, 1, 0);
+  const boids = [];
+  let currentBlend = 0;
+  const geometry = new THREE.ConeGeometry(0.14, 0.42, 5);
+  const material = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(`hsl(${hue}, 90%, 60%)`),
+    transparent: true,
+    opacity: 0.75
+  });
 
-  // 1. Your colour: your hue, 90% saturation, 60% lightness.
-  const color = new THREE.Color(`hsl(${hue}, 90%, 60%)`);
-
-  // 2. Your one object. A box 2 feet wide, 1 foot tall, 2 feet deep.
-  const material = new THREE.MeshBasicMaterial({ color, transparent: true });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), material);
-  anchor.add(box);
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.399963;
+    const radius = 1.2 + (i % 6) * 0.42;
+    const mesh = new THREE.Mesh(geometry, material);
+    const position = new THREE.Vector3(
+      Math.cos(angle) * radius,
+      1.5 + (i % 5) * 0.65,
+      Math.sin(angle) * radius
+    );
+    const velocity = new THREE.Vector3(
+      Math.cos(angle + 1) * 0.8,
+      (i % 3 - 1) * 0.12,
+      Math.sin(angle + 1) * 0.8
+    );
+    mesh.position.copy(position);
+    anchor.add(mesh);
+    boids.push({ mesh, position, velocity });
+  }
 
   return {
-    update(value, dt, time) {
+    update(value, dt) {
+      const frameTime = Math.min(Math.max(dt, 0), 0.05);
+      const targetBlend = THREE.MathUtils.clamp(value, 0, 1);
+      currentBlend += (targetBlend - currentBlend) * (1 - Math.exp(-8 * frameTime));
+      const blend = currentBlend;
+      const cohesionRadius = THREE.MathUtils.lerp(baseCohesionRadius, 20, blend);
+      const separationWeight = THREE.MathUtils.lerp(1.5, 0.35, blend);
+      const alignmentWeight = THREE.MathUtils.lerp(1, 3, blend);
+      const cohesionWeight = THREE.MathUtils.lerp(1, 5.2, blend);
+      const nextVelocities = [];
 
-      // ▼▼▼ THIS IS THE LINE. This is where your number meets the room. ▼▼▼
-      const tall = 0.5 + value * 4;
-      // ▲▲▲ value 0 gives half a foot. value 1 gives twelve and a half. ▲▲▲
+      for (let i = 0; i < boids.length; i++) {
+        const boid = boids[i];
+        const separation = new THREE.Vector3();
+        const alignment = new THREE.Vector3();
+        const cohesion = new THREE.Vector3();
+        let neighbors = 0;
+        let closeNeighbors = 0;
 
-      box.scale.y = tall;            // stretch the box to that height
-      box.position.y = tall / 2;     // and lift it so its foot stays on the floor
-      material.opacity = 0.25 + 0.75 * value;   // asleep at 0: faint, not dark
+        for (let j = 0; j < boids.length; j++) {
+          if (i === j) continue;
 
-      // Other things one number can be:
-      //   box.rotation.y += value * 4 * dt;                 a spin
-      //   box.scale.setScalar(0.5 + value * 4);             a size
-      //   material.color.set(`hsl(${hue}, ${Math.round(value * 100)}%, 55%)`);   a colour's depth
-      //   box.position.y = 1 + value * 10;                  a rise
+          const other = boids[j];
+          const offset = new THREE.Vector3().subVectors(boid.position, other.position);
+          const distance = offset.length();
+          if (distance === 0) continue;
+
+          if (distance < 1.1) {
+            separation.add(offset.normalize().divideScalar(distance));
+            closeNeighbors++;
+          }
+
+          if (distance < cohesionRadius) {
+            alignment.add(other.velocity);
+            cohesion.add(other.position);
+            neighbors++;
+          }
+        }
+
+        const acceleration = new THREE.Vector3();
+        if (closeNeighbors > 0) {
+          separation.divideScalar(closeNeighbors).normalize().multiplyScalar(maxSpeed)
+            .sub(boid.velocity).clampLength(0, maxForce);
+          acceleration.addScaledVector(separation, separationWeight);
+        }
+        if (neighbors > 0) {
+          alignment.divideScalar(neighbors).normalize().multiplyScalar(maxSpeed)
+            .sub(boid.velocity).clampLength(0, maxForce);
+          cohesion.divideScalar(neighbors).sub(boid.position).normalize()
+            .multiplyScalar(maxSpeed).sub(boid.velocity).clampLength(0, maxForce);
+          acceleration.addScaledVector(alignment, alignmentWeight);
+          acceleration.addScaledVector(cohesion, cohesionWeight);
+        }
+
+        acceleration.clampLength(0, maxForce);
+        nextVelocities.push(boid.velocity.clone()
+          .addScaledVector(acceleration, frameTime)
+          .clampLength(0, maxSpeed));
+      }
+
+      for (let i = 0; i < boids.length; i++) {
+        const boid = boids[i];
+        boid.velocity.copy(nextVelocities[i]);
+        boid.position.addScaledVector(boid.velocity, frameTime);
+
+        for (const axis of ["x", "y", "z"]) {
+          const min = axis === "y" ? 0.6 : -5;
+          const max = axis === "y" ? 8 : 5;
+          if (boid.position[axis] < min || boid.position[axis] > max) {
+            boid.position[axis] = THREE.MathUtils.clamp(boid.position[axis], min, max);
+            boid.velocity[axis] *= -1;
+          }
+        }
+
+        boid.mesh.position.copy(boid.position);
+        boid.mesh.quaternion.setFromUnitVectors(up, boid.velocity.clone().normalize());
+      }
     },
 
-    // Optional. Called if your piece is switched off, so you can stop timers or sounds.
-    dispose() {}
+    dispose() {
+      anchor.remove(...boids.map((boid) => boid.mesh));
+      geometry.dispose();
+      material.dispose();
+    }
   };
 }
