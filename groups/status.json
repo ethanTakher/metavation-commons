@@ -12,17 +12,20 @@
   {
    "g": 2,
    "showing": "piece",
-   "commit": "457f352",
-   "committed": "2026-12-08T12:18:40-07:00",
-   "blob": "d296c802f3cde565a2019bd89d6a9dc18fb6308e",
-   "published": "2026-12-08T12:18:51-07:00",
+   "commit": "25d03ca",
+   "committed": "2026-12-08T12:25:39-07:00",
+   "blob": "0ed072f9f8e830ff2da376cc44cc5518e4c3dff0",
+   "published": "2026-12-08T12:29:35-07:00",
    "piece": "Mindless Color"
   },
   {
    "g": 3,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "Ouroboros Portal"
+   "showing": "piece",
+   "piece": "Ouroboros Portal",
+   "commit": "dd41317",
+   "committed": "2026-12-08T12:23:11-07:00",
+   "blob": "3cbe3f202e7d05ea79814a3606f8612c7d67ecfe",
+   "published": "2026-12-08T12:29:35-07:00"
   },
   {
    "g": 4,
@@ -75,5 +78,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-08T12:18:51-07:00"
+ "changed_at": "2026-12-08T12:29:35-07:00"
 }

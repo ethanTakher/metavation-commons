@@ -46,8 +46,8 @@
 export function make({ THREE, anchor, hue }) {
   const count = 24;
   const baseCohesionRadius = 3.2;
-  const maxSpeed = 1.3;
-  const maxForce = 2.4;
+  const maxSpeed = 13;
+  const maxForce = 24;
   const up = new THREE.Vector3(0, 1, 0);
   const boids = [];
   let currentBlend = 0;
@@ -81,7 +81,7 @@ export function make({ THREE, anchor, hue }) {
     update(value, dt) {
       const frameTime = Math.min(Math.max(dt, 0), 0.05);
       const targetBlend = THREE.MathUtils.clamp(value, 0, 1);
-      currentBlend += (targetBlend - currentBlend) * (1 - Math.exp(-8 * frameTime));
+      currentBlend += (targetBlend - currentBlend) * (1 - Math.exp(-16 * frameTime));
       const blend = currentBlend;
       const cohesionRadius = THREE.MathUtils.lerp(baseCohesionRadius, 20, blend);
       const separationWeight = THREE.MathUtils.lerp(1.5, 0.35, blend);
