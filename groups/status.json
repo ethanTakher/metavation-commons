@@ -62,9 +62,12 @@
   },
   {
    "g": 9,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "Lights Out"
+   "showing": "piece",
+   "piece": "Lights Out",
+   "commit": "97e3d25",
+   "committed": "2026-12-08T13:20:33-07:00",
+   "blob": "238bc9589dc670bd1383cd03b801233e14c1d36b",
+   "published": "2026-12-08T13:23:19-07:00"
   },
   {
    "g": 10,
@@ -84,5 +87,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-08T12:51:53-07:00"
+ "changed_at": "2026-12-08T13:23:19-07:00"
 }
