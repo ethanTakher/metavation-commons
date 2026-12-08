@@ -35,9 +35,12 @@
   },
   {
    "g": 5,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "Neural Bloom"
+   "showing": "piece",
+   "piece": "Neural Bloom",
+   "commit": "1d6d2bb",
+   "committed": "2026-12-08T14:30:06-07:00",
+   "blob": "639ae9c712b2d93771ba90a66758733ebcb542bf",
+   "published": "2026-12-08T14:35:00-07:00"
   },
   {
    "g": 6,
@@ -87,5 +90,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-08T13:23:19-07:00"
+ "changed_at": "2026-12-08T14:35:00-07:00"
 }
