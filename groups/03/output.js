@@ -11,7 +11,8 @@ export function make({ THREE, anchor, hue }) {
 
   const accent = new THREE.Color(`hsl(${hueDegrees}, 72%, 58%)`);
   const deepAccent = accent.clone().multiplyScalar(0.28);
-  const serpentColor = accent.clone().lerp(new THREE.Color('#8d9470'), 0.42);
+  const serpentColor = new THREE.Color('#3f9f55');
+  const snakePatternColor = new THREE.Color('#79c66b');
 
   const transparent = (color, opacity = 1) => new THREE.MeshBasicMaterial({
     color,
@@ -29,6 +30,7 @@ export function make({ THREE, anchor, hue }) {
     transparent(deepAccent, 0.94)
   );
   field.position.z = -0.16;
+  field.scale.setScalar(1.08);
   portal.add(field);
 
   const rippleMaterials = [];
@@ -75,58 +77,51 @@ export function make({ THREE, anchor, hue }) {
     coilCurve,
     160,
     12,
-    (progress) => 0.035 + 0.14 * THREE.MathUtils.smoothstep(progress, 0, 0.18)
+    (progress) => 0.045 + 0.17 * THREE.MathUtils.smoothstep(progress, 0, 0.18)
   );
   const bodyMaterial = transparent(serpentColor, 0.92);
   const body = new THREE.Mesh(coilGeometry, bodyMaterial);
   serpent.add(body);
 
-  const headMaterial = transparent(serpentColor.clone().lerp(new THREE.Color('#d2c68a'), 0.38), 0.96);
+  const headMaterial = transparent(serpentColor, 0.98);
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 20, 14),
+    new THREE.SphereGeometry(0.25, 20, 14),
     headMaterial
   );
-  head.scale.set(1.25, 0.72, 0.9);
+  head.scale.set(1.45, 0.82, 0.92);
   head.position.copy(coilPoints[0]);
   head.position.y += 0.04;
   serpent.add(head);
 
-  const eyeMaterial = transparent('#c9a94f', 1);
+  const snout = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 16, 10),
+    transparent(snakePatternColor, 0.96)
+  );
+  snout.scale.set(1.15, 0.72, 0.72);
+  snout.position.set(head.position.x - 0.16, head.position.y - 0.01, 0.19);
+  serpent.add(snout);
+
+  const eyeMaterial = transparent('#d9c95c', 1);
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.035, 12, 8),
+      new THREE.SphereGeometry(0.045, 12, 8),
       eyeMaterial
     );
     eye.position.set(
-      head.position.x - 0.11,
-      head.position.y + side * 0.065,
+      head.position.x - 0.08,
+      head.position.y + side * 0.075,
       0.23
     );
     serpent.add(eye);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.018, 8, 6),
+      transparent('#172016', 1)
+    );
+    pupil.position.set(eye.position.x - 0.025, eye.position.y, 0.275);
+    pupil.scale.y = 1.8;
+    serpent.add(pupil);
   }
-
-  const pedestalMaterial = transparent(accent.clone().multiplyScalar(0.35), 0.9);
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.62, 0.78, 0.22, 48),
-    pedestalMaterial
-  );
-  pedestal.position.y = 0.11;
-  piece.add(pedestal);
-
-  const column = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.38, 1.72, 32),
-    pedestalMaterial
-  );
-  column.position.y = 1.08;
-  piece.add(column);
-
-  const baseRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.58, 0.032, 8, 48),
-    rimMaterial
-  );
-  baseRing.rotation.x = Math.PI / 2;
-  baseRing.position.y = 0.24;
-  piece.add(baseRing);
 
   anchor.add(piece);
 
@@ -136,8 +131,7 @@ export function make({ THREE, anchor, hue }) {
     rimMaterial,
     bodyMaterial,
     headMaterial,
-    eyeMaterial,
-    pedestalMaterial
+    eyeMaterial
   ];
 
   return {

@@ -22,10 +22,10 @@
    "g": 3,
    "showing": "piece",
    "piece": "Ouroboros Portal",
-   "commit": "dd41317",
-   "committed": "2026-12-08T12:23:11-07:00",
-   "blob": "3cbe3f202e7d05ea79814a3606f8612c7d67ecfe",
-   "published": "2026-12-08T12:29:35-07:00"
+   "commit": "9632f7c",
+   "committed": "2026-12-08T12:39:00-07:00",
+   "blob": "b926e9864737899db5f81a6a4473b59a9fe59a0b",
+   "published": "2026-12-08T12:40:53-07:00"
   },
   {
    "g": 4,
@@ -71,12 +71,15 @@
   },
   {
    "g": 11,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "Brophy Hall (of fame)"
+   "showing": "piece",
+   "piece": "Brophy Hall (of fame)",
+   "commit": "beda3f9",
+   "committed": "2026-12-08T12:40:00-07:00",
+   "blob": "5ae92cc811798d6891082ecb1e39a9a3959bbe77",
+   "published": "2026-12-08T12:40:53-07:00"
   }
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-08T12:29:35-07:00"
+ "changed_at": "2026-12-08T12:40:53-07:00"
 }
