@@ -60,6 +60,7 @@ export function make({ THREE, anchor, hue }) {
   const separationRadius = 0.85;
   const up = new THREE.Vector3(0, 1, 0);
   const flightDirection = new THREE.Vector3();
+  const blobCenter = new THREE.Vector3(0, 4, 0);
   const anchorWorldQuaternion = new THREE.Quaternion();
   anchor.getWorldQuaternion(anchorWorldQuaternion);
   const anchorInverseQuaternion = anchorWorldQuaternion.invert();
@@ -244,14 +245,15 @@ export function make({ THREE, anchor, hue }) {
       elapsed += frameTime;
       const targetBlend = THREE.MathUtils.clamp(value, 0, 1);
       currentBlend += (targetBlend - currentBlend) * (1 - Math.exp(-16 * frameTime));
-      const activity = 0.08 + 0.92 * currentBlend;
+      const blobAmount = currentBlend;
+      const activity = 1 - 0.92 * blobAmount;
       const maxSpeed = settings.speed * activity;
       const neighborhoodSquared = settings.neighborhood * settings.neighborhood;
       const separationSquared = separationRadius * separationRadius;
       const steering = new THREE.Vector3();
       const direction = new THREE.Vector3();
       const edgeMargin = 1.4;
-      const opacity = THREE.MathUtils.lerp(0.06, 0.78, currentBlend);
+      const opacity = 0.78;
       flightDirection.set(
         Math.cos(elapsed * 0.17),
         Math.sin(elapsed * 0.11) * 0.25,
@@ -313,13 +315,20 @@ export function make({ THREE, anchor, hue }) {
         }
 
         const phase = boid.wanderPhase;
-        acceleration.x += Math.sin(elapsed * 0.73 + phase) * settings.wander;
-        acceleration.y += Math.sin(elapsed * 0.51 + phase * 1.9) * settings.wander * 0.35;
-        acceleration.z += Math.cos(elapsed * 0.67 + phase * 0.73) * settings.wander;
+        const roaming = 1 - blobAmount;
+        acceleration.x += Math.sin(elapsed * 0.73 + phase) * settings.wander * roaming;
+        acceleration.y += Math.sin(elapsed * 0.51 + phase * 1.9) * settings.wander * 0.35 * roaming;
+        acceleration.z += Math.cos(elapsed * 0.67 + phase * 0.73) * settings.wander * roaming;
 
         steering.copy(flightDirection).multiplyScalar(maxSpeed)
           .sub(boid.velocity).clampLength(0, maxForce);
-        acceleration.addScaledVector(steering, settings.sharedFlight);
+        acceleration.addScaledVector(steering, settings.sharedFlight * roaming);
+
+        if (blobAmount > 0) {
+          steering.subVectors(blobCenter, boid.position).normalize()
+            .multiplyScalar(maxSpeed).sub(boid.velocity).clampLength(0, maxForce);
+          acceleration.addScaledVector(steering, blobAmount * 5);
+        }
 
         const edgeX = boid.position.x < -5 + edgeMargin
           ? (-5 + edgeMargin - boid.position.x) / edgeMargin
@@ -344,13 +353,13 @@ export function make({ THREE, anchor, hue }) {
 
         acceleration.clampLength(0, maxForce);
         boid.nextVelocity.copy(boid.velocity)
-          .addScaledVector(acceleration, frameTime * activity)
+          .addScaledVector(acceleration, frameTime)
           .clampLength(0, maxSpeed);
       }
 
       for (const boid of boids) {
         boid.velocity.copy(boid.nextVelocity);
-        boid.position.addScaledVector(boid.velocity, frameTime * activity);
+        boid.position.addScaledVector(boid.velocity, frameTime);
         boid.colorSpeed += (boid.velocity.length() - boid.colorSpeed) * (1 - Math.exp(-12 * frameTime));
         setBoidColor(boid);
         boid.material.opacity = opacity;
