@@ -281,6 +281,73 @@ export function make({ THREE, anchor, hue }) {
   const thresholdMat = makeMaterial("hsl(" + hueAngle + ", 90%, 78%)");
   addBox(8.3, 0.055, 0.10, 0, 0.07, -5.28, thresholdMat);
 
+  // A permanent, clickable scanner kiosk sits just inside the Hall of Fame entrance.
+  // Its front faces the entrance (local -Z); flip the screen texture so its lettering reads correctly.
+  const kioskGroup = new THREE.Group();
+  kioskGroup.position.set(-3.55, 0, -5.34);
+  kioskGroup.rotation.y = Math.PI;
+  anchor.add(kioskGroup);
+  meshes.push(kioskGroup);
+
+  function kioskBox(width, height, depth, x, y, z, material) {
+    const mesh = new THREE.Mesh(boxGeometry(width, height, depth), material);
+    mesh.position.set(x, y, z);
+    kioskGroup.add(mesh);
+    return mesh;
+  }
+
+  const kioskFrameMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(`hsl(${hueAngle}, 35%, 22%)`) });
+  const kioskBaseMaterial = new THREE.MeshBasicMaterial({ color: 0x111b22 });
+  materials.push(kioskFrameMaterial, kioskBaseMaterial);
+  kioskBox(1.12, 0.16, 0.72, 0, 0.08, 0, kioskBaseMaterial);
+  kioskBox(0.20, 1.04, 0.20, 0, 0.66, 0, kioskFrameMaterial);
+  kioskBox(1.48, 1.28, 0.18, 0, 1.72, 0, kioskFrameMaterial);
+
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 768;
+  screenCanvas.height = 640;
+  const screenContext = screenCanvas.getContext('2d');
+  screenContext.fillStyle = '#071820';
+  screenContext.fillRect(0, 0, 768, 640);
+  screenContext.strokeStyle = '#54d6dd';
+  screenContext.lineWidth = 9;
+  screenContext.strokeRect(12, 12, 744, 616);
+  screenContext.textAlign = 'center';
+  screenContext.fillStyle = '#d9fbff';
+  screenContext.font = '600 30px Arial, sans-serif';
+  screenContext.fillText('BROPHY HALL OF FAME', 384, 92);
+  screenContext.fillStyle = '#78aeb4';
+  screenContext.font = '24px Arial, sans-serif';
+  screenContext.fillText('GROUP 11 FACE SCANNER', 384, 145);
+  screenContext.fillStyle = '#12aeb9';
+  screenContext.fillRect(76, 238, 616, 178);
+  screenContext.strokeStyle = '#a8faff';
+  screenContext.lineWidth = 5;
+  screenContext.strokeRect(76, 238, 616, 178);
+  screenContext.fillStyle = '#ffffff';
+  screenContext.font = 'bold 46px Arial, sans-serif';
+  screenContext.fillText('START FACE SCAN', 384, 315);
+  screenContext.font = '24px Arial, sans-serif';
+  screenContext.fillText('CLICK TO OPEN CAMERA', 384, 365);
+  screenContext.fillStyle = '#83b7bd';
+  screenContext.font = '20px Arial, sans-serif';
+  screenContext.fillText('Camera access stays on this device', 384, 520);
+
+  const screenTexture = new THREE.CanvasTexture(screenCanvas);
+  if (THREE.SRGBColorSpace) screenTexture.colorSpace = THREE.SRGBColorSpace;
+  screenTexture.wrapS = THREE.RepeatWrapping;
+  screenTexture.repeat.x = -1;
+  screenTexture.offset.x = 1;
+  textures.push(screenTexture);
+  const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, side: THREE.DoubleSide });
+  materials.push(screenMaterial);
+  const screenGeometry = new THREE.PlaneGeometry(1.30, 1.08);
+  geometries.set('scanner-kiosk-screen', screenGeometry);
+  const screen = new THREE.Mesh(screenGeometry, screenMaterial);
+  screen.position.set(0, 1.72, 0.096);
+  screen.userData.commonsAction = 'start-face-scan';
+  kioskGroup.add(screen);
+
   return {
     update(value) {
       const progress = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
