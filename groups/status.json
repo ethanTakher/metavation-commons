@@ -29,9 +29,12 @@
   },
   {
    "g": 4,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "The Digital Ripple"
+   "showing": "piece",
+   "piece": "The Digital Ripple",
+   "commit": "ad1f2b0",
+   "committed": "2026-12-09T17:06:32-07:00",
+   "blob": "3805794c5fe9357c70f5d3eefc0517f0f99170b1",
+   "published": "2026-12-09T17:11:49-07:00"
   },
   {
    "g": 5,
@@ -90,5 +93,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-08T14:35:00-07:00"
+ "changed_at": "2026-12-09T17:11:49-07:00"
 }
