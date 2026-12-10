@@ -46,14 +46,14 @@
 export function make({ THREE, anchor, hue }) {
   const settings = {
     count: 400,
-    separation: 1.8,
-    alignment: 1.6,
-    cohesion: 1.2,
-    neighborhood: 3.2,
-    speed: 6,
-    wander: 0.7,
-    sharedFlight: 1.8,
-    edgeAvoidance: 1.8,
+    separation: 2.1,
+    alignment: 1.7,
+    cohesion: 1.0,
+    neighborhood: 5.3,
+    speed: 10,
+    wander: 2.0,
+    sharedFlight: 0.6,
+    edgeAvoidance: 1.5,
     palette: 4
   };
   const maxForce = 8;
@@ -68,7 +68,6 @@ export function make({ THREE, anchor, hue }) {
   let elapsed = 0;
   let seed = 1;
   const baseHue = ((hue % 360) + 360) % 360 / 360;
-  const paletteNames = ["Warm", "Cool", "Complement", "Electric", "Rainbow", "Sunset", "Forest", "Ocean", "Candy", "Aurora"];
 
   function createFeatherGeometry() {
     const segments = 28;
@@ -237,77 +236,6 @@ export function make({ THREE, anchor, hue }) {
     }
   }
 
-  let controlPanel = null;
-  let styleElement = null;
-  const controlInputs = [];
-
-  function addControl(parent, key, label, min, max, step, format = value => value) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "boid-control";
-    const heading = document.createElement("label");
-    const id = `boid-control-${key}`;
-    heading.htmlFor = id;
-    const name = document.createElement("span");
-    name.textContent = label;
-    const output = document.createElement("output");
-    const input = document.createElement("input");
-    input.id = id;
-    input.type = "range";
-    input.min = min;
-    input.max = max;
-    input.step = step;
-    input.value = settings[key];
-    input.setAttribute("aria-label", label);
-    output.value = format(settings[key]);
-    heading.append(name, output);
-    wrapper.append(heading, input);
-    parent.appendChild(wrapper);
-
-    const onInput = () => {
-      const value = Number(input.value);
-      output.value = format(value);
-      if (key === "count") setPopulation(value);
-      else {
-        settings[key] = value;
-        if (key === "palette") {
-          for (const boid of boids) setBoidColor(boid);
-        }
-      }
-    };
-    input.addEventListener("input", onInput);
-    controlInputs.push({ input, onInput });
-  }
-
-  if (typeof document !== "undefined") {
-    const panel = document.getElementById("panel");
-    if (panel) {
-      styleElement = document.createElement("style");
-      styleElement.textContent = `
-        #boid-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px 16px; margin:6px 0 10px; }
-        #boid-controls .boid-control { min-width:0; }
-        #boid-controls label { display:flex; justify-content:space-between; gap:8px; margin-bottom:2px; color:var(--dim,#aaa); font-size:12px; }
-        #boid-controls output { color:var(--acc,#fff); font-variant-numeric:tabular-nums; }
-        #boid-controls input { width:100%; margin:0; }
-      `;
-      document.head.appendChild(styleElement);
-      controlPanel = document.createElement("section");
-      controlPanel.id = "boid-controls";
-      controlPanel.setAttribute("aria-label", "Flock controls");
-      addControl(controlPanel, "count", "Boids", 24, 400, 1, value => String(value));
-      addControl(controlPanel, "separation", "Separation", 0, 3, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "alignment", "Alignment", 0, 3, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "cohesion", "Cohesion", 0, 3, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "neighborhood", "Neighbor range", 2, 6, 0.1, value => `${value.toFixed(1)} ft`);
-      addControl(controlPanel, "speed", "Top speed", 2, 10, 0.5, value => `${value.toFixed(1)} ft/s`);
-      addControl(controlPanel, "wander", "Wander", 0, 2, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "sharedFlight", "Shared flight", 0, 3, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "edgeAvoidance", "Edge avoidance", 0, 3, 0.1, value => `${value.toFixed(1)}x`);
-      addControl(controlPanel, "palette", "Hue palette", 0, paletteNames.length - 1, 1, value => paletteNames[value]);
-      const mainSlider = panel.querySelector(".row");
-      panel.insertBefore(controlPanel, mainSlider || null);
-    }
-  }
-
   setPopulation(settings.count);
 
   return {
@@ -457,9 +385,6 @@ export function make({ THREE, anchor, hue }) {
     dispose() {
       anchor.remove(...boids.map((boid) => boid.mesh));
       for (const boid of boids) boid.material.dispose();
-      for (const { input, onInput } of controlInputs) input.removeEventListener("input", onInput);
-      if (controlPanel) controlPanel.remove();
-      if (styleElement) styleElement.remove();
       geometry.dispose();
     }
   };
