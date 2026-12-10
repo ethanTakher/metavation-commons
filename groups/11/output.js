@@ -1,28 +1,89 @@
 // Brophy Hall (of fame)
-// One input: face-scan progress from 0 to 1.
-// The Commons camera/bench pipeline supplies the value; this file only draws
-// the piece. As the scan advances, the gallery appears from the entrance back.
+// The portrait list is generated locally by scanner.html. It contains at most
+// the 12 newest consented scans; the camera images are embedded in this file.
+const PORTRAITS = [];
 
 export function make({ THREE, anchor, hue }) {
   const hueAngle = Math.round(Number.isFinite(hue) ? hue : 188);
-
-  // All fading is opacity. At zero the gallery leaves only a trace; at one
-  // every section is fully visible. The room supplies its own station light.
   const geometries = new Map();
   const materials = [];
   const meshes = [];
+  const textures = [];
   const sections = [];
+  const portraitMaterials = [];
 
   function boxGeometry(width, height, depth) {
     const key = [width, height, depth].join(",");
-    if (!geometries.has(key)) {
-      geometries.set(key, new THREE.BoxGeometry(width, height, depth));
-    }
+    if (!geometries.has(key)) geometries.set(key, new THREE.BoxGeometry(width, height, depth));
     return geometries.get(key);
   }
 
-  const headGeometry = new THREE.SphereGeometry(1, 18, 14);
-  geometries.set("portrait-sphere", headGeometry);
+  // A circular, shallow hemispherical cap gives each portrait a sculpted 3D surface.
+  function makeDomeGeometry(radius, depth, radialSegments = 16, tubularSegments = 48) {
+    const positions = [0, 0, depth];
+    const uvs = [0.5, 0.5];
+    const indices = [];
+    for (let ring = 1; ring <= radialSegments; ring++) {
+      const r = ring / radialSegments;
+      for (let segment = 0; segment < tubularSegments; segment++) {
+        const angle = (segment / tubularSegments) * Math.PI * 2;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        positions.push(x * radius, y * radius, depth * Math.sqrt(Math.max(0, 1 - r * r)));
+        uvs.push(0.5 + x * 0.5, 0.5 + y * 0.5);
+      }
+    }
+    for (let segment = 0; segment < tubularSegments; segment++) {
+      const next = (segment + 1) % tubularSegments;
+      indices.push(0, 1 + segment, 1 + next);
+    }
+    for (let ring = 1; ring < radialSegments; ring++) {
+      const innerStart = 1 + (ring - 1) * tubularSegments;
+      const outerStart = 1 + ring * tubularSegments;
+      for (let segment = 0; segment < tubularSegments; segment++) {
+        const next = (segment + 1) % tubularSegments;
+        const a = innerStart + segment, b = innerStart + next;
+        const c = outerStart + segment, d = outerStart + next;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+
+    // Shade the curved texture directly with vertex colors. MeshBasicMaterial
+    // does not respond to scene lights, so this makes the dome read as 3D
+    // even in the Commons renderer.
+    const normalAttribute = geometry.getAttribute("normal");
+    const colors = new Float32Array(normalAttribute.count * 3);
+    const lightX = -0.35, lightY = 0.42, lightZ = 0.84;
+    for (let i = 0; i < normalAttribute.count; i++) {
+      const diffuse = Math.max(0,
+        normalAttribute.getX(i) * lightX +
+        normalAttribute.getY(i) * lightY +
+        normalAttribute.getZ(i) * lightZ
+      );
+      const shade = 0.56 + 0.44 * diffuse;
+      colors[i * 3] = shade;
+      colors[i * 3 + 1] = shade;
+      colors[i * 3 + 2] = shade;
+    }
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    return geometry;
+  }
+  // A noticeably curved, flattened hemisphere rather than a nearly flat disc.
+  const portraitGeometry = makeDomeGeometry(0.61, 0.38, 32, 64);
+  geometries.set("portrait-dome", portraitGeometry);
+  const domeRingGeometry = new THREE.TorusGeometry(0.645, 0.025, 8, 48);
+  geometries.set("portrait-ring", domeRingGeometry);
+  const backingGeometry = new THREE.CircleGeometry(0.66, 48);
+  geometries.set("portrait-backing", backingGeometry);
+  const nameDotGeometry = new THREE.BoxGeometry(0.018, 0.011, 0.011);
+  geometries.set("name-dot", nameDotGeometry);
+  const sidePortraitGeometry = new THREE.PlaneGeometry(0.42, 0.72);
+  geometries.set("side-portrait", sidePortraitGeometry);
 
   function makeMaterial(hsl) {
     const material = new THREE.MeshBasicMaterial({
@@ -44,107 +105,209 @@ export function make({ THREE, anchor, hue }) {
     return mesh;
   }
 
-  function addPortraitShape(scaleX, scaleY, scaleZ, x, y, z, material) {
-    const mesh = new THREE.Mesh(headGeometry, material);
-    mesh.scale.set(scaleX, scaleY, scaleZ);
-    mesh.position.set(x, y, z);
-    anchor.add(mesh);
-    meshes.push(mesh);
-    return mesh;
-  }
-
   function smoothstep(edge0, edge1, x) {
     const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
     return t * t * (3 - 2 * t);
   }
 
-  // Six portals create a long perspective corridor without exceeding the
-  // Commons station's 12 x 12 foot floor boundary or 14 foot height limit.
+  // A compact 5x7 bitmap alphabet keeps names readable without importing a font.
+  const GLYPHS = {
+    A:["01110","10001","10001","11111","10001","10001","10001"],
+    B:["11110","10001","10001","11110","10001","10001","11110"],
+    C:["01111","10000","10000","10000","10000","10000","01111"],
+    D:["11110","10001","10001","10001","10001","10001","11110"],
+    E:["11111","10000","10000","11110","10000","10000","11111"],
+    F:["11111","10000","10000","11110","10000","10000","10000"],
+    G:["01111","10000","10000","10111","10001","10001","01111"],
+    H:["10001","10001","10001","11111","10001","10001","10001"],
+    I:["11111","00100","00100","00100","00100","00100","11111"],
+    J:["00111","00010","00010","00010","10010","10010","01100"],
+    K:["10001","10010","10100","11000","10100","10010","10001"],
+    L:["10000","10000","10000","10000","10000","10000","11111"],
+    M:["10001","11011","10101","10101","10001","10001","10001"],
+    N:["10001","11001","10101","10011","10001","10001","10001"],
+    O:["01110","10001","10001","10001","10001","10001","01110"],
+    P:["11110","10001","10001","11110","10000","10000","10000"],
+    Q:["01110","10001","10001","10001","10101","10010","01101"],
+    R:["11110","10001","10001","11110","10100","10010","10001"],
+    S:["01111","10000","10000","01110","00001","00001","11110"],
+    T:["11111","00100","00100","00100","00100","00100","00100"],
+    U:["10001","10001","10001","10001","10001","10001","01110"],
+    V:["10001","10001","10001","10001","10001","01010","00100"],
+    W:["10001","10001","10001","10101","10101","10101","01010"],
+    X:["10001","10001","01010","00100","01010","10001","10001"],
+    Y:["10001","10001","01010","00100","00100","00100","00100"],
+    Z:["11111","00001","00010","00100","01000","10000","11111"],
+    0:["01110","10001","10011","10101","11001","10001","01110"],
+    1:["00100","01100","00100","00100","00100","00100","01110"],
+    2:["01110","10001","00001","00010","00100","01000","11111"],
+    3:["11110","00001","00001","01110","00001","00001","11110"],
+    4:["00010","00110","01010","10010","11111","00010","00010"],
+    5:["11111","10000","10000","11110","00001","00001","11110"],
+    6:["01110","10000","10000","11110","10001","10001","01110"],
+    7:["11111","00001","00010","00100","01000","01000","01000"],
+    8:["01110","10001","10001","01110","10001","10001","01110"],
+    9:["01110","10001","10001","01111","00001","00001","01110"],
+    "-":["00000","00000","00000","11111","00000","00000","00000"],
+    " ":["00000","00000","00000","00000","00000","00000","00000"]
+  };
+
+  function addName(name, side, y, z, material) {
+    const cleaned = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12);
+    if (!cleaned) return;
+    const cell = 0.011;
+    const step = cell * 1.2;
+    const totalWidth = cleaned.length * 6 * step - step;
+    const dots = [];
+    for (let c = 0; c < cleaned.length; c++) {
+      const glyph = GLYPHS[cleaned[c]] || GLYPHS[" "];
+      for (let row = 0; row < 7; row++) {
+        for (let col = 0; col < 5; col++) {
+          if (glyph[row][col] !== "1") continue;
+          const localZ = -totalWidth / 2 + c * 6 * step + col * step;
+          const localY = (3 - row) * step;
+          dots.push([side * 4.405, y + localY, z + localZ]);
+        }
+      }
+    }
+    if (dots.length) {
+      const letters = new THREE.InstancedMesh(nameDotGeometry, material, dots.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < dots.length; i++) {
+        dummy.position.set(dots[i][0], dots[i][1], dots[i][2]);
+        dummy.updateMatrix();
+        letters.setMatrixAt(i, dummy.matrix);
+      }
+      letters.instanceMatrix.needsUpdate = true;
+      anchor.add(letters);
+      meshes.push(letters);
+    }
+  }
+
+  function addPortrait(portrait, side, z, imageMaterial) {
+    if (!portrait || typeof portrait.image !== "string" || !portrait.image.startsWith("data:image/")) return;
+    const texture = new THREE.TextureLoader().load(portrait.image);
+    if (THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
+    textures.push(texture);
+    imageMaterial.map = texture;
+    imageMaterial.needsUpdate = true;
+    portraitMaterials.push(imageMaterial);
+
+    const rotation = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const portraitGroup = new THREE.Group();
+    portraitGroup.position.set(side * 4.405, 3.48, z);
+    portraitGroup.rotation.y = rotation;
+    anchor.add(portraitGroup);
+    meshes.push(portraitGroup);
+
+    // The flat circular backing sits behind the front-facing sculpted dome.
+    const backingMaterial = makeMaterial("hsl(" + hueAngle + ", 42%, 24%)");
+    portraitMaterials.push(backingMaterial);
+    const backing = new THREE.Mesh(backingGeometry, backingMaterial);
+    backing.position.set(0, 0, -0.065);
+    portraitGroup.add(backing);
+
+    const image = new THREE.Mesh(portraitGeometry, imageMaterial);
+    portraitGroup.add(image);
+
+    const ringMaterial = makeMaterial("hsl(" + hueAngle + ", 78%, 78%)");
+    portraitMaterials.push(ringMaterial);
+    const ring = new THREE.Mesh(domeRingGeometry, ringMaterial);
+    portraitGroup.add(ring);
+
+    // Side photos are profile captures. Their normals are angled 85 degrees
+    // away from the main portrait so they show at near-grazing viewing angles.
+    function addSideProfile(source, localX, angle) {
+      const imageSource = typeof source === "string" && source.startsWith("data:image/")
+        ? source : portrait.image;
+      const sideTexture = new THREE.TextureLoader().load(imageSource);
+      if (THREE.SRGBColorSpace) sideTexture.colorSpace = THREE.SRGBColorSpace;
+      textures.push(sideTexture);
+      const sideMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffffff, map: sideTexture, transparent: true,
+        opacity: 0.005, depthWrite: false, side: THREE.DoubleSide
+      });
+      materials.push(sideMaterial);
+      portraitMaterials.push(sideMaterial);
+      const sideImage = new THREE.Mesh(sidePortraitGeometry, sideMaterial);
+      sideImage.position.set(localX, 0, 0.215);
+      sideImage.rotation.y = angle;
+      portraitGroup.add(sideImage);
+    }
+    const sideAngle = 85 * Math.PI / 180;
+    addSideProfile(portrait.leftImage, -0.50, -sideAngle);
+    addSideProfile(portrait.rightImage, 0.50, sideAngle);
+
+    const labelMaterial = makeMaterial("hsl(" + hueAngle + ", 78%, 88%)");
+    portraitMaterials.push(labelMaterial);
+    addName(portrait.name, side, 2.54, z, labelMaterial);
+  }
+
+  // Six depth slices; each side gets one of the 12 most-recent scans.
   const sectionCount = 6;
   for (let i = 0; i < sectionCount; i++) {
     const z = -4.45 + i * 1.78;
-
-    // Each depth slice owns its materials so it can appear independently.
     const floorMat = makeMaterial("hsl(" + hueAngle + ", 82%, 66%)");
     const structureMat = makeMaterial("hsl(" + hueAngle + ", 72%, 72%)");
-    const panelMat = makeMaterial("hsl(" + hueAngle + ", 48%, 48%)");
+    const panelMat = makeMaterial("hsl(" + hueAngle + ", 48%, 34%)");
     const frameMat = makeMaterial("hsl(" + hueAngle + ", 88%, 72%)");
-    const portraitMat = makeMaterial("hsl(" + (hueAngle + 14) + ", 24%, 88%)");
     const detailMat = makeMaterial("hsl(" + hueAngle + ", 92%, 82%)");
+    sections.push({ materials: [floorMat, structureMat, panelMat, frameMat, detailMat], index: i });
 
-    const sectionMaterials = [
-      floorMat, structureMat, panelMat, frameMat, portraitMat, detailMat
-    ];
-    sections.push({ materials: sectionMaterials, index: i });
-
-    // A floor tile and two thin guide strips make the depth progression clear.
     addBox(8.2, 0.045, 1.62, 0, 0.055, z, floorMat);
     addBox(0.075, 0.035, 1.55, -3.82, 0.095, z, detailMat);
     addBox(0.075, 0.035, 1.55, 3.82, 0.095, z, detailMat);
 
-    // Portal: two columns and a lintel. The repeating portals make the
-    // distance into the hall legible as more of the scan is completed.
     addBox(0.18, 6.18, 0.18, -5.18, 3.09, z, structureMat);
     addBox(0.18, 6.18, 0.18, 5.18, 3.09, z, structureMat);
     addBox(10.36, 0.18, 0.18, 0, 6.18, z, structureMat);
 
-    // A portrait panel on each wall. The simple busts are placeholders for
-    // portraits in this scalar-only Commons piece; no face image is passed in.
     for (const side of [-1, 1]) {
-      const wallX = side * 4.62;
-      const frontX = side * 4.47;
-      const portraitX = side * 4.27;
-
-      addBox(0.12, 2.55, 1.22, wallX, 3.20, z, panelMat);
-
-      // Frame edges.
-      addBox(0.13, 2.68, 0.075, frontX, 3.20, z - 0.625, frameMat);
-      addBox(0.13, 2.68, 0.075, frontX, 3.20, z + 0.625, frameMat);
-      addBox(0.13, 0.075, 1.32, frontX, 4.53, z, frameMat);
-      addBox(0.13, 0.075, 1.32, frontX, 1.87, z, frameMat);
-
-      // Stylized head, neck, and shoulders.
-      addPortraitShape(0.19, 0.32, 0.245, portraitX, 3.72, z, portraitMat);
-      addBox(0.13, 0.23, 0.17, portraitX, 3.20, z, portraitMat);
-      addPortraitShape(0.19, 0.38, 0.43, portraitX, 2.63, z, portraitMat);
-
-      // A small nameplate and facial highlight give the display some detail.
-      addBox(0.13, 0.075, 0.68, frontX - side * 0.13, 2.05, z, detailMat);
-      addBox(0.12, 0.085, 0.14, portraitX - side * 0.19, 3.76, z, detailMat);
+      const portraitIndex = i * 2 + (side < 0 ? 0 : 1);
+      const portrait = PORTRAITS[portraitIndex];
+      // No rectangular picture frame: portraits sit in shallow circular dome mounts.
+      if (portrait) {
+        const imageMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.005,
+          depthWrite: false, side: THREE.DoubleSide
+        });
+        materials.push(imageMat);
+        addPortrait(portrait, side, z, imageMat);
+      }
     }
   }
 
-  // A faint threshold at the entrance remains as the only trace at zero.
   const thresholdMat = makeMaterial("hsl(" + hueAngle + ", 90%, 78%)");
   addBox(8.3, 0.055, 0.10, 0, 0.07, -5.28, thresholdMat);
 
   return {
     update(value) {
       const progress = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
-
-      // Each deeper slice starts later. The small overlap gives the reveal a
-      // continuous wave instead of making the portraits pop on abruptly.
       for (const section of sections) {
         const start = 0.02 + section.index * 0.16;
         const end = Math.min(1, start + 0.18);
         const reveal = smoothstep(start, end, progress);
         const opacity = 0.005 + 0.995 * reveal;
-
         for (const material of section.materials) {
           material.opacity = opacity;
-          // Once fully revealed, restore depth writes so opaque geometry occludes
-          // correctly. While fading, disable them to avoid harsh cutout layers.
           material.depthWrite = reveal >= 0.999;
         }
       }
 
-      // Keep the entrance threshold almost imperceptible until the scan starts.
+      // The actual face photographs and their tiny labels appear only at 1.0.
+      const portraitsReveal = smoothstep(0.995, 1, progress);
+      for (const material of portraitMaterials) {
+        material.opacity = 0.005 + 0.995 * portraitsReveal;
+        material.depthWrite = portraitsReveal >= 0.999;
+      }
       thresholdMat.opacity = 0.005 + 0.45 * smoothstep(0, 0.18, progress);
     },
 
     dispose() {
       for (const mesh of meshes) anchor.remove(mesh);
       for (const material of materials) material.dispose();
+      for (const texture of textures) texture.dispose();
       for (const geometry of geometries.values()) geometry.dispose();
       geometries.clear();
     }
