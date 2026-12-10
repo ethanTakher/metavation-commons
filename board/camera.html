@@ -72,6 +72,7 @@ const BENCH_URL = new URL('../bench.html?g=' + GROUP, location.href).href;
 const MODEL_CODE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const MODEL_FILE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const STORE_KEY = 'brophy-hall-faces-v1';
+const portraitChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(STORE_KEY) : null;
 const MAX_PORTRAITS = 12;
 const TARGETS = ['CENTER', 'LEFT', 'RIGHT', 'UP', 'DOWN', 'CENTER'];
 const HOLD_SECONDS = 0.7;
@@ -363,6 +364,8 @@ async function finishScan(points) {
     catch (secondError) { $('status').textContent = 'Browser storage is full. Remove old site data or use fewer scans.'; }
   }
   renderGallery();
+  // Notify the open Commons tab immediately; its Hall of Fame reads the portrait data from localStorage.
+  if (portraitChannel) portraitChannel.postMessage({ type: 'portraits-updated', count: portraits.length });
   $('step').textContent = '6 / 6 · COMPLETE';
   $('status').textContent = 'Scan complete. ' + name + ' was saved in this browser. The open Commons Hall of Fame will update automatically.';
   $('personName').value = '';
@@ -375,6 +378,7 @@ setProgress(0);
 window.addEventListener('beforeunload', () => {
   if (cameraStream) for (const track of cameraStream.getTracks()) track.stop();
   if (faceLandmarker) faceLandmarker.close();
+  if (portraitChannel) portraitChannel.close();
 });
 </script>
 </body>
