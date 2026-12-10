@@ -70,10 +70,10 @@
    "g": 9,
    "showing": "piece",
    "piece": "Lights Out",
-   "commit": "d6334d0",
-   "committed": "2026-12-09T21:08:26-07:00",
-   "blob": "f8935e3c3440c854bcdd335062e748094356e74a",
-   "published": "2026-12-09T21:16:21-07:00"
+   "commit": "cd8731c",
+   "committed": "2026-12-09T21:23:21-07:00",
+   "blob": "a5f18cfafd5723bb4435e0ff91c61b44747e3b14",
+   "published": "2026-12-09T21:27:11-07:00"
   },
   {
    "g": 10,
@@ -93,5 +93,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-09T21:16:21-07:00"
+ "changed_at": "2026-12-09T21:27:11-07:00"
 }

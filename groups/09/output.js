@@ -76,10 +76,15 @@ export function make({ THREE, anchor, hue }) {
         const here = 0.06 + lamp.at * 0.74 + 0.03 * Math.sin(time * 0.9 + lamp.phase);
         const lit = Math.max(0, Math.min(1, (shown - here) / 0.14)); // all on by 1
         const breath = 0.88 + 0.12 * Math.sin(time * 1.6 + lamp.phase);
+        // A lamp that is only partly on flickers, like a bad bulb catching; once
+        // it is fully on it holds steady. Fully off stays off.
+        const flicker = lit < 1
+          ? 0.45 + 0.55 * Math.abs(Math.sin(time * 31 + lamp.phase * 7) * Math.sin(time * 17.3 + lamp.phase * 3))
+          : 1;
 
-        lamp.bulb.material.opacity = lit * breath;
+        lamp.bulb.material.opacity = lit * breath * flicker;
         lamp.bulb.scale.setScalar(0.55 + 0.45 * lit);
-        lamp.halo.material.opacity = 0.22 * lit * breath;
+        lamp.halo.material.opacity = 0.22 * lit * breath * flicker;
         lamp.halo.scale.setScalar(0.4 + 0.6 * lit);
         lamp.cord.material.opacity = 0.06 + 0.10 * lit;
       }
