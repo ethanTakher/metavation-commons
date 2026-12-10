@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brophy Hall face scanner</title>
+<style>
+  :root { color-scheme: dark; --line:#34343b; --muted:#a6a6b0; --accent:#e4c45e; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:20px; background:#09090c; color:#eee; font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  h1 { margin:0 0 6px; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
+  .intro { color:var(--muted); margin:0 0 18px; max-width:850px; }
+  .layout { display:grid; grid-template-columns:minmax(300px, 1fr) minmax(320px, .9fr); gap:18px; align-items:start; }
+  .card { border:1px solid var(--line); border-radius:10px; background:#111116; padding:14px; min-width:0; }
+  .stage { position:relative; background:#020204; border-radius:8px; overflow:hidden; min-height:220px; }
+  video, canvas { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; }
+  video { transform:scaleX(-1); }
+  canvas { position:absolute; inset:0; height:100%; transform:scaleX(-1); pointer-events:none; }
+  .row { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-top:12px; }
+  button { border:1px solid #555560; border-radius:7px; padding:9px 12px; color:#fff; background:#26262e; font:inherit; cursor:pointer; }
+  button.primary { background:#6b5920; border-color:#b69a42; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  label { display:block; margin:10px 0 5px; color:#d8d8df; }
+  input[type=text] { width:100%; padding:10px; background:#08080b; color:#fff; border:1px solid #555560; border-radius:6px; font:inherit; }
+  .consent { display:flex; gap:9px; align-items:flex-start; margin-top:12px; color:#c4c4cc; font-size:13px; }
+  .consent input { margin-top:3px; }
+  .status { min-height:3em; margin:12px 0 6px; color:var(--accent); }
+  .meter { height:9px; background:#25252c; border-radius:9px; overflow:hidden; }
+  .meter > div { height:100%; width:0; background:var(--accent); transition:width .08s linear; }
+  .progressLine { display:flex; justify-content:space-between; gap:10px; margin-top:6px; color:var(--muted); font:13px ui-monospace,Menlo,monospace; }
+  .hint { color:var(--muted); font-size:13px; margin:12px 0 0; }
+  .gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:12px; }
+  .person { min-width:0; background:#08080b; border:1px solid #292931; border-radius:6px; padding:5px; }
+  .person img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; }
+  .person span { display:block; margin-top:4px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  iframe { width:100%; height:660px; border:1px solid var(--line); border-radius:7px; background:#09090c; }
+  .small { color:var(--muted); font-size:12px; }
+  @media(max-width:850px) { body{padding:12px;} .layout{grid-template-columns:1fr;} iframe{height:640px;} }
+</style>
+</head>
+<body>
+<h1>Brophy Hall face scanner</h1>
+<p class="intro">Scan one person's face using the front, side-to-side, and small upward/downward movements. Only one front-facing portrait is captured and saved with the person's chosen name. The left/right movements are scan steps only; no side-view photos are taken or displayed. After a scan, the hall stays lit while that person remains very close to the camera. After they leave, it waits 2 seconds, then fades to zero over 5 seconds. The newest 12 portraits stay in this browser; photos are not uploaded. The Hall of Fame in this Commons fork reads them from this same browser automatically.</p>
+
+<div class="layout">
+  <section class="card">
+    <div class="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
+    <label for="personName">Name to display under the portrait</label>
+    <input id="personName" type="text" maxlength="12" autocomplete="off" placeholder="Name (12 characters max)">
+    <label class="consent"><input id="consent" type="checkbox"><span>The person being scanned agrees to having this photo and name displayed in Brophy Hall. Only scan people who have given permission.</span></label>
+    <div class="row">
+      <button id="start" class="primary">Enable camera and start scan</button>
+    </div>
+    <p id="status" class="status">Choose a name and confirm permission before starting.</p>
+    <div class="meter"><div id="meterFill"></div></div>
+    <div class="progressLine"><span id="step">Waiting</span><span id="reading">0.000</span></div>
+    <p class="hint">Scan order: face the camera, turn toward one shoulder, turn toward the opposite shoulder, move slightly up, move only a little down, then face the camera again. These movements measure scan progress; only the final front-facing image is saved. After the scan, stay close to the camera to keep the hall awake. Only a close face matching the person who just scanned can stop the fade.</p>
+    <div class="row"><strong>Newest saved portraits</strong><span id="count" class="small">0 / 12</span></div>
+    <div id="gallery" class="gallery"></div>
+    <p class="hint">Portraits are stored only in this browser on this device. Keep your Commons room open in another tab; its Hall of Fame updates automatically after a scan. The camera image is never sent to the relay.</p>
+  </section>
+  <section class="card">
+    <strong>Group 11 bench</strong>
+    <p class="hint">Enter your group key in the bench frame. The scanner sends its 0–1 progress number there. The bench's default 0–1 range is already correct; leave it unchanged.</p>
+    <iframe id="bench" title="Group 11 bench"></iframe>
+  </section>
+</div>
+
+<script type="module">
+const GROUP = 11;
+const BENCH_URL = new URL('../bench.html?g=' + GROUP, location.href).href;
+const MODEL_CODE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODEL_FILE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const STORE_KEY = 'brophy-hall-faces-v1';
+const MAX_PORTRAITS = 12;
+const TARGETS = ['CENTER', 'LEFT', 'RIGHT', 'UP', 'DOWN', 'CENTER'];
+const HOLD_SECONDS = 0.7;
+const $ = id => document.getElementById(id);
+const video = $('video');
+const overlay = $('overlay');
+const pen = overlay.getContext('2d');
+const bench = $('bench');
+bench.src = BENCH_URL;
+let benchReady = false;
+bench.addEventListener('load', () => { benchReady = true; sendProgress(progress); });
+let cameraStream = null;
+let faceLandmarker = null;
+let loopStarted = false;
+let active = false;
+let stageIndex = 0;
+let held = 0;
+let progress = 0;
+let previousFrame = performance.now();
+let portraits = loadPortraits();
+let firstTurnYaw = 0;
+const CLOSE_FACE_WIDTH = 0.34;
+const ABSENCE_GRACE_MS = 2000;
+const FADE_TO_ZERO_MS = 5000;
+let hallHoldActive = false;
+let ownerSignature = null;
+let absenceStartedAt = null;
+let fadeStartedAt = null;
+
+function loadPortraits() {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    if (!Array.isArray(value)) return [];
+    // Discard legacy side-profile images from scans saved by older versions.
+    const normalized = value
+      .filter(p => p && typeof p.name === 'string' && typeof p.image === 'string')
+      .slice(0, MAX_PORTRAITS)
+      .map(p => ({ name: p.name, image: p.image, created: p.created }));
+    localStorage.setItem(STORE_KEY, JSON.stringify(normalized));
+    return normalized;
+  } catch (error) { return []; }
+}
+
+function sendProgress(value) {
+  if (!benchReady) return;
+  bench.contentWindow.postMessage('scan ' + Number(value).toFixed(3), new URL(BENCH_URL).origin);
+}
+
+function setProgress(value) {
+  progress = Math.max(0, Math.min(1, value));
+  $('meterFill').style.width = (progress * 100).toFixed(1) + '%';
+  $('reading').textContent = 'progress ' + progress.toFixed(3);
+  sendProgress(progress);
+}
+
+function targetPoint(target) {
+  const points = {
+    CENTER:[0.5,0.5], LEFT:[0.5,0.5], RIGHT:[0.5,0.5],
+    UP:[0.5,0.34], DOWN:[0.5,0.59]
+  };
+  return points[target] || points.CENTER;
+}
+
+function faceYaw(points) {
+  // A normalized nose offset between the two cheek landmarks gives a
+  // practical left/right head-turn signal without requiring a full pose solve.
+  const nose = points[1], cheekA = points[234], cheekB = points[454];
+  const span = Math.abs(cheekB.x - cheekA.x);
+  if (span < 0.015) return 0;
+  return (nose.x - (cheekA.x + cheekB.x) * 0.5) / (span * 0.5);
+}
+
+function isAtTarget(target, x, y, points) {
+  if (target === 'CENTER') return Math.abs(x - 0.5) < 0.17 && Math.abs(y - 0.5) < 0.19;
+  if (target === 'LEFT') return Math.abs(faceYaw(points)) > 0.26;
+  if (target === 'RIGHT') {
+    const yaw = faceYaw(points);
+    return firstTurnYaw !== 0 &&
+      Math.abs(yaw) > 0.26 && Math.sign(yaw) !== Math.sign(firstTurnYaw);
+  }
+  if (target === 'UP') return y < 0.39 && x > 0.31 && x < 0.69;
+  if (target === 'DOWN') return y > 0.55 && x > 0.31 && x < 0.69;
+  return false;
+}
+
+const IDENTITY_LANDMARKS = [10,33,133,159,145,362,263,386,374,1,4,6,168,234,454,127,356,70,300,152];
+function makeFaceSignature(points) {
+  const leftEye={x:(points[33].x+points[133].x)*0.5,y:(points[33].y+points[133].y)*0.5};
+  const rightEye={x:(points[362].x+points[263].x)*0.5,y:(points[362].y+points[263].y)*0.5};
+  const cx=(leftEye.x+rightEye.x)*0.5, cy=(leftEye.y+rightEye.y)*0.5;
+  const dx=rightEye.x-leftEye.x, dy=rightEye.y-leftEye.y, scale=Math.hypot(dx,dy);
+  if(scale<0.02)return null;
+  const angle=Math.atan2(dy,dx), cos=Math.cos(angle), sin=Math.sin(angle), sig=[];
+  for(const id of IDENTITY_LANDMARKS){
+    const x=(points[id].x-cx)/scale, y=(points[id].y-cy)/scale;
+    sig.push(x*cos+y*sin,-x*sin+y*cos);
+  }
+  return sig;
+}
+function signatureMatches(points) {
+  if(!ownerSignature)return false;
+  const current=makeFaceSignature(points);
+  if(!current||current.length!==ownerSignature.length)return false;
+  let total=0;
+  for(let i=0;i<current.length;i+=2)total+=Math.hypot(current[i]-ownerSignature[i],current[i+1]-ownerSignature[i+1]);
+  return total/IDENTITY_LANDMARKS.length<0.115;
+}
+function isVeryClose(points) {
+  const width=Math.abs(points[454].x-points[234].x), center=faceCenter(points);
+  return width>=CLOSE_FACE_WIDTH&&center.x>0.22&&center.x<0.78&&center.y>0.18&&center.y<0.82;
+}
+function updateHallHold(points,now) {
+  if(!hallHoldActive)return;
+  const samePerson=points&&isVeryClose(points)&&Math.abs(faceYaw(points))<0.28&&signatureMatches(points);
+  if(samePerson){
+    absenceStartedAt=null; fadeStartedAt=null;
+    setProgress(1); // Refresh the bench reading continuously while the owner is close.
+    $('status').textContent='The person who scanned is back in the close zone. Brophy Hall stays awake.';
+    return;
+  }
+  if(absenceStartedAt===null)absenceStartedAt=now;
+  if(now-absenceStartedAt<ABSENCE_GRACE_MS){
+    setProgress(1); // Keep the signal fresh during the two-second grace period.
+    $('status').textContent='Brophy Hall stays awake. Waiting 2 seconds for the scanned person to return...';
+    return;
+  }
+  if(fadeStartedAt===null)fadeStartedAt=now;
+  const fade=Math.min(1,(now-fadeStartedAt)/FADE_TO_ZERO_MS);
+  setProgress(1-fade);
+  $('status').textContent=fade<1?'No matching face nearby. Brophy Hall is fading to sleep...':'Brophy Hall is asleep. The next visitor can start a scan.';
+  if(fade>=1){
+    hallHoldActive=false; ownerSignature=null; absenceStartedAt=null; fadeStartedAt=null; setProgress(0);
+  }
+}
+
+function faceCenter(points) {
+  const ids = [10, 152, 234, 454];
+  let x = 0, y = 0;
+  for (const id of ids) { x += points[id].x; y += points[id].y; }
+  // The preview is mirrored, so invert x when interpreting left and right.
+  return { x: 1 - x / ids.length, y: y / ids.length };
+}
+
+function draw(points, target) {
+  const width = video.videoWidth || 640;
+  const height = video.videoHeight || 480;
+  if (overlay.width !== width || overlay.height !== height) { overlay.width = width; overlay.height = height; }
+  pen.clearRect(0, 0, width, height);
+  pen.strokeStyle = '#e5c45c';
+  pen.lineWidth = 3;
+  pen.beginPath(); pen.ellipse(width * 0.5, height * 0.5, width * 0.20, height * 0.25, 0, 0, Math.PI * 2); pen.stroke();
+  const [tx, ty] = targetPoint(target || 'CENTER');
+  const rawTx = 1 - tx;
+  pen.beginPath(); pen.arc(rawTx * width, ty * height, 13, 0, Math.PI * 2); pen.stroke();
+  if (!points) return;
+  let minX = 1, minY = 1, maxX = 0, maxY = 0;
+  for (const p of points) { minX = Math.min(minX,p.x); minY = Math.min(minY,p.y); maxX = Math.max(maxX,p.x); maxY = Math.max(maxY,p.y); }
+  pen.strokeStyle = '#7ce0b2';
+  pen.strokeRect(minX * width, minY * height, (maxX-minX) * width, (maxY-minY) * height);
+}
+
+function capturePortrait(points) {
+  const width = video.videoWidth, height = video.videoHeight;
+  let minX = 1, minY = 1, maxX = 0, maxY = 0;
+  for (const p of points) { minX = Math.min(minX,p.x); minY = Math.min(minY,p.y); maxX = Math.max(maxX,p.x); maxY = Math.max(maxY,p.y); }
+  const side = Math.min(Math.min(width, height), Math.max(maxX-minX, maxY-minY) * Math.max(width,height) * 1.42);
+  const centerX = (minX + maxX) * 0.5 * width;
+  const centerY = (minY + maxY) * 0.5 * height;
+  const sx = Math.max(0, Math.min(width-side, centerX-side*0.5));
+  const sy = Math.max(0, Math.min(height-side, centerY-side*0.5));
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#17171b'; ctx.fillRect(0,0,256,256);
+  ctx.drawImage(video, sx, sy, side, side, 0, 0, 256, 256);
+  return canvas.toDataURL('image/jpeg', 0.72);
+}
+
+function renderGallery() {
+  $('count').textContent = portraits.length + ' / 12';
+  $('gallery').replaceChildren();
+  for (const portrait of portraits) {
+    const item = document.createElement('div');
+    item.className = 'person';
+    const image = document.createElement('img');
+    image.src = portrait.image;
+    image.alt = 'Portrait of ' + portrait.name;
+    const name = document.createElement('span');
+    name.textContent = portrait.name;
+    item.append(image, name);
+    $('gallery').append(item);
+  }
+}
+
+async function loadCameraAndModel() {
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('Open board/camera.html through VS Code Live Server at http://127.0.0.1 or http://localhost. Do not open it as a file.');
+  }
+  if (!cameraStream) {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video:{width:640,height:480,facingMode:'user'}, audio:false });
+    video.srcObject = cameraStream;
+    await video.play();
+  }
+  if (!faceLandmarker) {
+    $('status').textContent = 'Loading the face landmark model...';
+    const { FaceLandmarker, FilesetResolver } = await import(MODEL_CODE + '/vision_bundle.mjs');
+    const files = await FilesetResolver.forVisionTasks(MODEL_CODE + '/wasm');
+    faceLandmarker = await FaceLandmarker.createFromOptions(files, {
+      baseOptions:{modelAssetPath:MODEL_FILE}, runningMode:'VIDEO', numFaces:1
+    });
+  }
+  if (!loopStarted) { loopStarted = true; previousFrame = performance.now(); requestAnimationFrame(frame); }
+}
+
+$('start').addEventListener('click', async () => {
+  const name = $('personName').value.trim();
+  if (!name) { $('status').textContent = 'Enter the name that should appear beneath this portrait.'; return; }
+  if (!$('consent').checked) { $('status').textContent = 'Confirm that the person being scanned has agreed to the photo and name being displayed.'; return; }
+  try {
+    await loadCameraAndModel();
+    hallHoldActive=false; ownerSignature=null; absenceStartedAt=null; fadeStartedAt=null;
+    stageIndex = 0; held = 0; active = true; firstTurnYaw = 0; setProgress(0);
+    $('step').textContent = '1 / 6 · CENTER';
+    $('status').textContent = 'Face the camera and hold the center position.';
+    $('start').textContent = 'Restart current scan';
+  } catch (error) {
+    $('status').textContent = 'Camera or face model could not start: ' + error.message;
+  }
+});
+
+function frame() {
+  requestAnimationFrame(frame);
+  if (!faceLandmarker || video.readyState < 2) return;
+  const now = performance.now();
+  const dt = Math.min((now - previousFrame) / 1000, 0.1);
+  previousFrame = now;
+  const result = faceLandmarker.detectForVideo(video, now);
+  const points = result.faceLandmarks && result.faceLandmarks[0];
+  const target = TARGETS[Math.min(stageIndex, TARGETS.length - 1)];
+  draw(points, target);
+
+  if (active) {
+    if (points) {
+      const center = faceCenter(points);
+      if (isAtTarget(target, center.x, center.y, points)) held = Math.min(HOLD_SECONDS, held + dt);
+      else held = Math.max(0, held - dt * 1.5);
+      const stepProgress = Math.min(1, held / HOLD_SECONDS);
+      setProgress((stageIndex + stepProgress) / TARGETS.length);
+      const stepLabel = target === 'LEFT' ? 'TURN LEFT' : target === 'RIGHT' ? 'TURN RIGHT' : target;
+      $('step').textContent = (stageIndex + 1) + ' / ' + TARGETS.length + ' · ' + stepLabel;
+      const instruction = target === 'LEFT' ? 'Turn toward one shoulder' : target === 'RIGHT' ? 'Turn toward the opposite shoulder' : target === 'DOWN' ? 'Move your face slightly down' : target === 'UP' ? 'Move your face slightly up' : 'Face the camera';
+      $('status').textContent = instruction + ': ' + Math.round(stepProgress * 100) + '%';
+      if (held >= HOLD_SECONDS) {
+        if (target === 'LEFT') firstTurnYaw = faceYaw(points);
+        stageIndex++;
+        held = 0;
+        if (stageIndex >= TARGETS.length) finishScan(points);
+      }
+    } else {
+      held = Math.max(0, held - dt);
+      setProgress(stageIndex / TARGETS.length);
+      $('status').textContent = 'No face detected. Move back into the camera view.';
+    }
+  } else if (hallHoldActive) {
+    updateHallHold(points,now);
+  } else {
+    // Keep a live 0.000 reading after the fade finishes and while no scan is active.
+    setProgress(0);
+    if (points) {
+      $('status').textContent = 'Face detected. Enter a name, confirm permission, and start the scan.';
+    } else {
+      $('status').textContent = 'No face detected. Enter a name and start a scan when ready.';
+    }
+  }
+}
+
+async function finishScan(points) {
+  active=false; ownerSignature=makeFaceSignature(points); hallHoldActive=true; absenceStartedAt=null; fadeStartedAt=null;
+  setProgress(1);
+  const name = $('personName').value.trim().replace(/\s+/g,' ').slice(0,12);
+  const image = capturePortrait(points);
+  const record = { name, image, created:Date.now() };
+  portraits = [record, ...portraits].slice(0, MAX_PORTRAITS);
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(portraits));
+  } catch (error) {
+    portraits = portraits.slice(0, 8);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(portraits)); }
+    catch (secondError) { $('status').textContent = 'Browser storage is full. Remove old site data or use fewer scans.'; }
+  }
+  renderGallery();
+  $('step').textContent = '6 / 6 · COMPLETE';
+  $('status').textContent = 'Scan complete. ' + name + ' was saved in this browser. The open Commons Hall of Fame will update automatically.';
+  $('personName').value = '';
+  $('consent').checked = false;
+  $('start').textContent = 'Scan next person';
+}
+
+renderGallery();
+setProgress(0);
+window.addEventListener('beforeunload', () => {
+  if (cameraStream) for (const track of cameraStream.getTracks()) track.stop();
+  if (faceLandmarker) faceLandmarker.close();
+});
+</script>
+</body>
+</html>
