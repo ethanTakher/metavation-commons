@@ -14,6 +14,8 @@ export function make({ THREE, anchor, hue }) {
   const portraitTextures = [];
   let portraitSignature = null;
   let storageListener = null;
+  let portraitChannel = null;
+  let portraitPoll = null;
 
   function boxGeometry(width, height, depth) {
     const key = [width, height, depth].join(",");
@@ -364,6 +366,12 @@ export function make({ THREE, anchor, hue }) {
     };
     window.addEventListener('storage', storageListener);
   }
+  if (typeof BroadcastChannel === 'function') {
+    portraitChannel = new BroadcastChannel(PORTRAIT_STORE_KEY);
+    portraitChannel.addEventListener('message', syncPortraits);
+  }
+  // Poll as a fallback for browsers that do not deliver cross-tab notifications reliably.
+  portraitPoll = setInterval(syncPortraits, 1500);
 
   return {
     update(value) {
@@ -390,6 +398,8 @@ export function make({ THREE, anchor, hue }) {
 
     dispose() {
       if (storageListener && typeof window !== 'undefined') window.removeEventListener('storage', storageListener);
+      if (portraitChannel) { portraitChannel.removeEventListener('message', syncPortraits); portraitChannel.close(); }
+      if (portraitPoll !== null) clearInterval(portraitPoll);
       clearPortraits();
       for (const mesh of meshes) anchor.remove(mesh);
       for (const material of materials) material.dispose();
