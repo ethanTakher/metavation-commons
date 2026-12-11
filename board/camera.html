@@ -285,7 +285,7 @@ function capturePortrait(points) {
 
 async function loadCameraAndModel() {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('Open board/camera.html through VS Code Live Server at http://127.0.0.1 or http://localhost. Do not open it as a file.');
+    throw new Error('The scanner needs a secure page. Open it from your hosted Commons fork over HTTPS, or use localhost while developing.');
   }
   if (!cameraStream) {
     cameraStream = await navigator.mediaDevices.getUserMedia({ video:{width:640,height:480,facingMode:'user'}, audio:false });
