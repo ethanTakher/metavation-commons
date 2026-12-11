@@ -72,6 +72,23 @@
   body.show .row { grid-template-columns: 28px 1fr 48px; padding: 6px 0 7px; }
   body.show .row .bar { left: 34px; height: 2px; } body.show .row .bar i { height: 2px; }
   body.show h1 { font-size: 20px; } body.show #sub { font-size: 14px; }
+
+  /* Group 11 face scanner: an in-world modal, loaded from this Commons fork. */
+  #scan-modal { position:fixed; inset:0; z-index:20; display:none; place-items:center; padding:3vh 2vw; background:rgba(0,0,0,.78); }
+  #scan-modal.open { display:grid; }
+  #scan-backdrop { position:absolute; inset:0; }
+  #scan-dialog { position:relative; z-index:1; display:flex; flex-direction:column; width:min(1120px,96vw); height:min(800px,94vh);
+    min-height:400px; overflow:hidden; border:1px solid #34515a; border-radius:12px; background:#080d12; box-shadow:0 24px 90px rgba(0,0,0,.65); }
+  #scan-dialog-head { flex:0 0 42px; display:flex; align-items:center; justify-content:space-between; padding:0 16px;
+    border-bottom:1px solid #263b43; color:#b7d1d5; background:#0b151b; font-size:10px; letter-spacing:.18em; text-transform:uppercase; }
+  #scan-close { all:unset; cursor:pointer; padding:7px 10px; color:#b8c9cc; border:1px solid #41535a; border-radius:5px; font-size:10px; letter-spacing:.12em; }
+  #scan-close:hover { color:#fff; border-color:#9ad7df; }
+  #scan-frame { display:block; flex:1 1 auto; width:100%; min-height:0; border:0; background:#090d12; }
+  @media (max-width:700px) {
+    #scan-modal { padding:0; }
+    #scan-dialog { width:100vw; height:100dvh; min-height:0; border:0; border-radius:0; }
+  }
+
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
 </head>
@@ -81,6 +98,16 @@
   <div id="legend"><div class="head"><span>Piece</span><span id="source">simulated</span></div><div id="rows"></div></div>
   <button id="step">Hold to walk<span class="keys"> · or W A S D</span></button>
   <div id="hint">drag to orbit · scroll or pinch to zoom · right-drag or two fingers to pan</div>
+  <div id="scan-modal" aria-hidden="true">
+    <div id="scan-backdrop" data-scan-close="true"></div>
+    <section id="scan-dialog" role="dialog" aria-modal="true" aria-labelledby="scan-dialog-title">
+      <header id="scan-dialog-head">
+        <span id="scan-dialog-title">Group 11 · Brophy Hall of Fame</span>
+        <button id="scan-close" type="button">Close ✕</button>
+      </header>
+      <iframe id="scan-frame" title="Brophy Hall face scanner" allow="camera; autoplay" referrerpolicy="same-origin"></iframe>
+    </section>
+  </div>
   <script type="module" src="./lib/commons/main.js"></script>
 </body>
 </html>
