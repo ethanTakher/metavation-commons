@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com wss://relay.aaand.space wss://metavation-relay.metavation-relay.workers.dev; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: wss://relay.aaand.space wss://metavation-relay.metavation-relay.workers.dev; base-uri 'none'">
 <title>Brophy Hall face scanner</title>
 <style>
   :root { color-scheme:dark; --line:#2a414b; --muted:#9eafb4; --accent:#70d8df; }
@@ -85,11 +85,12 @@
 </div>
 <script type="module">
 const GROUP = 11;
+// MediaPipe and the face model are vendored in this repo (lib/mediapipe, Apache-2.0, see its NOTICE),
+// so the scanner loads nothing from a third-party origin.
 const MODEL_BASES = [
-  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21',
-  'https://unpkg.com/@mediapipe/tasks-vision@0.10.21'
+  new URL('../lib/mediapipe/tasks-vision-0.10.21', location.href).href
 ];
-const MODEL_FILE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const MODEL_FILE = new URL('../lib/mediapipe/models/face_landmarker.task', location.href).href;
 const STORE_KEY = 'brophy-hall-faces-v1';
 const portraitChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(STORE_KEY) : null;
 const MAX_PORTRAITS = 12;
@@ -384,7 +385,7 @@ function waitForVideoFrame() {
 
 async function loadCameraAndModel(attempt) {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('Camera access requires HTTPS. Open the hosted Commons fork, or use localhost while developing.');
+    throw new Error('Camera access requires HTTPS. Open the hosted Commons, or use localhost while developing.');
   }
 
   const liveTrack = cameraStream && cameraStream.getVideoTracks().some(track => track.readyState === 'live');
