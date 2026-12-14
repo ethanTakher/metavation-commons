@@ -39,7 +39,7 @@ sys.path.insert(0, HERE)
 from jslex import find_import      # noqa: E402
 from names import Names            # noqa: E402
 
-VALIDATOR = 1          # raise this when the check changes, so files refused by an older check are looked at again
+VALIDATOR = 2          # raise this when the check changes, so files refused by an older check are looked at again
 RUN_LIMIT_S = 540      # the whole run must end inside this; launchd starts the next one at 600 and the wrapper's lock keeps them apart
 FREEZE_SETTLE_S = 120  # the freeze run waits this long after the freeze, so GitHub's push record is complete
 
@@ -176,20 +176,31 @@ GL_ARGS = [["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist"],
            ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]]
 LOOK_LIMIT_S = 75      # one look at the room; a page that hangs is killed at this point
 
-STATE_JS = """() => ({
+# The room's own page holds one frame: group 11's scanner (#scan-frame in #scan-dialog), empty until a visitor
+# opens it and then only ever the room's board/camera.html. That one frame is furniture; any other frame is not.
+STATE_JS = """() => {
+  const ownFrame = () => {
+    const f = document.getElementById('scan-frame'), src = f && f.getAttribute('src');
+    return f && f.tagName === 'IFRAME' && f.parentElement && f.parentElement.id === 'scan-dialog'
+      && (!src || new URL(src, location.href).href.startsWith(new URL('board/camera.html', location.href).href)) ? f : null;
+  };
+  return {
   frames: __commons.frames, groups: Object.assign({}, __commons.groups), errors: __commons.errors.slice(0, 40),
   rows: document.querySelectorAll('#rows .row').length,
   furniture: !!(document.querySelector('canvas') && document.getElementById('legend') && document.getElementById('title') && document.getElementById('nav'))
-    && document.querySelectorAll('iframe, frame, object, embed').length === 0,
+    && [...document.querySelectorAll('iframe, frame, object, embed')].every(e => e === ownFrame()),
   tris: (__commons.info && (__commons.info.sceneTriangles || __commons.info.triangles)) || 0,
   strays: __commons.strays || 0
-})"""
+}; }"""
 
 # Runs in the check page before anything else. WebRTC can reach other machines past every other gate, so it is
 # taken away. A piece has no business in the browser's storage (the bench page keeps a group's key there on
-# the public site), so a touch is reported.
+# the public site), so a touch is reported, with the group whose file is on the call stack ("localStorage g11").
+# config.json "may_use" lets one named group touch one named thing (Brophy Hall reads its saved portraits);
+# a touch from any other group, or from code no group file is on the stack for, is still refused.
 INIT_JS = """(() => {
-  const saw = what => { try { console.debug('COLLECTOR-SAW ' + what); } catch (e) {} };
+  const who = () => { try { const m = /\\/groups\\/(\\d\\d)\\/output\\.js/.exec(new Error().stack || ''); return m ? ' g' + (+m[1]) : ''; } catch (e) { return ''; } };
+  const saw = what => { try { console.debug('COLLECTOR-SAW ' + what + who()); } catch (e) {} };
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) {
     try { Object.defineProperty(window, k, { value: function () { saw('network (WebRTC)'); throw new Error('WebRTC is not part of the room'); }, configurable: true }); } catch (e) {}
   }
@@ -240,7 +251,8 @@ def look_child(base_url, g, gl):
                     if m:
                         res["outside"].append(m.group(1)[:200])
                     elif msg.text.startswith("COLLECTOR-SAW "):
-                        res["outside"].append("the browser's " + msg.text[14:44])
+                        what = re.sub(r" g(\d+)$", r" (group \1)", msg.text[14:60])
+                        res["outside"].append("the browser's " + what)
                 page.on("console", heard)
                 page.on("dialog", lambda d: (res["outside"].append("a dialog box"), d.dismiss()))
                 page.on("framenavigated", lambda f: navs.append(f.url) if f is page.main_frame else None)
@@ -313,6 +325,7 @@ def look(server, g=0):
         if line.startswith("LOOK "):
             res = json.loads(line[5:])
             res["groups"] = {int(k): v for k, v in res["groups"].items()}
+            res["outside"] = [u for u in res["outside"] if u not in MAY_USE]
             if res.get("gl") in (0, 1):
                 _gl = res["gl"]
             return res
@@ -390,6 +403,8 @@ def main():
     os.makedirs(work, exist_ok=True)
     cfg = json.load(open(os.path.join(room, "collector", "config.json")))
     piece_file = cfg["piece_file"]
+    global MAY_USE
+    MAY_USE = {f"the browser's {what} (group {int(g)})" for g, things in cfg.get("may_use", {}).items() for what in things}
     freeze = dt.datetime.fromisoformat(cfg["freeze_at"])
     now = dt.datetime.fromisoformat(a.now).astimezone() if a.now else dt.datetime.now().astimezone()
     groups = sorted(json.load(open(a.map))["groups"], key=lambda x: x["number"])
@@ -658,6 +673,7 @@ def main():
 
 
 NAMES = None
+MAY_USE = set()     # touches config.json allows, e.g. "the browser's localStorage (group 11)"
 
 
 def refuse(row, sha, blob, now, why):

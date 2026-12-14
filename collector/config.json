@@ -3,5 +3,11 @@
  "starter_repo": "flyinthelyceum/commons-piece-template",
  "max_bytes": 200000,
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "freeze_tag": "freeze-2026-12-16"
+ "freeze_tag": "freeze-2026-12-16",
+ "may_use": {
+  "11": [
+   "localStorage"
+  ]
+ },
+ "may_use_why": "Group 11 (Brophy Hall) reads the portraits board/camera.html saved on this device; faces and storing them ruled fine by the teacher 2026-12-04. Only this group, only this."
 }

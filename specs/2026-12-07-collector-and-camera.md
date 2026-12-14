@@ -84,3 +84,8 @@ No board is plugged into the mini. `BOARD-TEST.md` is the five-minute test for a
 - A camera example fed a fake video moves a station through the real relay.
 - `tools/check.py` and `tools/check_live.py` still pass.
 - A reviewer with fresh context has tried to break it.
+
+## 2026-12-14: check 2 (VALIDATOR 2)
+- PR #2 (group 11's scanner) put one iframe, `#scan-frame` inside `#scan-dialog`, into the room page itself. Check 1 counted any frame as a piece tampering with the furniture, so from that merge every candidate from every group was refused ("the page's own title, list or buttons were changed or removed"; group 9's 9393bed at 10:39 was the first). Check 2 accepts exactly that frame, empty or pointing at the room's own `board/camera.html`; any other frame is still refused.
+- Storage touches are now reported with the group whose `output.js` is on the call stack. `config.json` `may_use` lets group 11 touch `localStorage` (it reads the portraits `board/camera.html` saved; faces ruled fine 2026-12-04). Any other group's touch, or a touch with no group file on the stack, is still refused. Known limit, as for every piece: group 11's file can read a bench key saved in the same browser.
+- Proof: a scratch clone with local test repos; all eleven current files pass; group 9's 9393bed passes; a group 3 fixture reading localStorage and one adding an iframe are refused.
