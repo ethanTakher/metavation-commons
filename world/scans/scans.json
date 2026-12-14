@@ -1,0 +1,13 @@
+{
+ "about": "Room scans, one per zone, drawn dark in the room. Written by the scan placement step; 'on' is each zone's switch.",
+ "zones": [
+  {
+   "zone": "test",
+   "file": "zone-test.glb",
+   "on": false,
+   "tris": 38538,
+   "bytes": 483008,
+   "placed": "2026-12-14T11:26-07:00"
+  }
+ ]
+}
