@@ -52,61 +52,65 @@ export function make({ THREE, anchor, hue }) {
   const geometry = new THREE.BoxGeometry(4, 8, 0.35);
   const leftPanel = new THREE.Mesh(geometry, material);
   const rightPanel = new THREE.Mesh(geometry, material);
-  const appleCanvas = document.createElement("canvas");
-  appleCanvas.width = 256;
-  appleCanvas.height = 256;
-  const appleContext = appleCanvas.getContext("2d");
-  const leaf = appleContext.createLinearGradient(116, 35, 175, 70);
-  leaf.addColorStop(0, "#8bc34a");
-  leaf.addColorStop(1, "#287a3b");
-  appleContext.fillStyle = leaf;
-  appleContext.beginPath();
-  appleContext.moveTo(128, 69);
-  appleContext.bezierCurveTo(132, 34, 168, 27, 185, 35);
-  appleContext.bezierCurveTo(179, 62, 157, 76, 128, 69);
-  appleContext.fill();
+  const mirrorCanvas = document.createElement("canvas");
+  mirrorCanvas.width = 512;
+  mirrorCanvas.height = 512;
+  const mirrorContext = mirrorCanvas.getContext("2d");
 
-  const appleGradient = appleContext.createLinearGradient(38, 90, 218, 185);
-  appleGradient.addColorStop(0, "#ff6658");
-  appleGradient.addColorStop(0.5, "#dc2333");
-  appleGradient.addColorStop(1, "#a6112c");
-  appleContext.fillStyle = appleGradient;
-  appleContext.beginPath();
-  appleContext.moveTo(128, 78);
-  appleContext.bezierCurveTo(102, 52, 59, 47, 38, 82);
-  appleContext.bezierCurveTo(9, 128, 40, 196, 81, 222);
-  appleContext.bezierCurveTo(101, 235, 118, 222, 128, 215);
-  appleContext.bezierCurveTo(138, 222, 155, 235, 175, 222);
-  appleContext.bezierCurveTo(216, 196, 247, 128, 218, 82);
-  appleContext.bezierCurveTo(197, 47, 154, 52, 128, 78);
-  appleContext.closePath();
-  appleContext.fill();
+  const mirrorGradient = mirrorContext.createLinearGradient(0, 0, 512, 512);
+  mirrorGradient.addColorStop(0, "#d8eef1");
+  mirrorGradient.addColorStop(0.25, "#7e9ba1");
+  mirrorGradient.addColorStop(0.48, "#edf7f7");
+  mirrorGradient.addColorStop(0.72, "#79969c");
+  mirrorGradient.addColorStop(1, "#c4dde0");
+  mirrorContext.fillStyle = mirrorGradient;
+  mirrorContext.fillRect(0, 0, 512, 512);
 
-  appleContext.strokeStyle = "rgba(255, 220, 190, 0.65)";
-  appleContext.lineWidth = 9;
-  appleContext.lineCap = "round";
-  appleContext.beginPath();
-  appleContext.moveTo(62, 105);
-  appleContext.bezierCurveTo(53, 124, 54, 140, 62, 153);
-  appleContext.stroke();
+  const lightBand = mirrorContext.createLinearGradient(60, 0, 220, 512);
+  lightBand.addColorStop(0, "rgba(255,255,255,0)");
+  lightBand.addColorStop(0.5, "rgba(255,255,255,0.55)");
+  lightBand.addColorStop(1, "rgba(255,255,255,0)");
+  mirrorContext.fillStyle = lightBand;
+  mirrorContext.fillRect(60, 0, 160, 512);
 
-  appleContext.strokeStyle = "#70421f";
-  appleContext.lineWidth = 10;
-  appleContext.beginPath();
-  appleContext.moveTo(129, 77);
-  appleContext.lineTo(132, 49);
-  appleContext.stroke();
+  const reflection = mirrorContext.createRadialGradient(256, 250, 25, 256, 250, 180);
+  reflection.addColorStop(0, "rgba(34, 48, 50, 0.72)");
+  reflection.addColorStop(0.38, "rgba(48, 67, 69, 0.42)");
+  reflection.addColorStop(1, "rgba(48, 67, 69, 0)");
+  mirrorContext.fillStyle = reflection;
+  mirrorContext.fillRect(0, 0, 512, 512);
 
-  const appleTexture = new THREE.CanvasTexture(appleCanvas);
-  const apple = new THREE.Mesh(
+  mirrorContext.fillStyle = "rgba(40, 54, 56, 0.72)";
+  mirrorContext.beginPath();
+  mirrorContext.arc(256, 155, 48, 0, Math.PI * 2);
+  mirrorContext.fill();
+  mirrorContext.beginPath();
+  mirrorContext.moveTo(184, 430);
+  mirrorContext.bezierCurveTo(186, 310, 205, 235, 256, 212);
+  mirrorContext.bezierCurveTo(307, 235, 326, 310, 328, 430);
+  mirrorContext.closePath();
+  mirrorContext.fill();
+
+  const mirrorTexture = new THREE.CanvasTexture(mirrorCanvas);
+  const mirrorFrameMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb7c3c2,
+    metalness: 0.75,
+    roughness: 0.22,
+  });
+  const mirror = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 3.2),
     new THREE.MeshStandardMaterial({
-      map: appleTexture,
+      map: mirrorTexture,
+      metalness: 0.45,
+      roughness: 0.16,
       transparent: true,
       depthWrite: false,
-      roughness: 0.8,
       side: THREE.DoubleSide,
     })
+  );
+  const mirrorFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(3.55, 3.55, 0.12),
+    mirrorFrameMaterial
   );
   const seam = new THREE.Mesh(
     new THREE.BoxGeometry(0.025, 8, 0.02),
@@ -126,11 +130,12 @@ export function make({ THREE, anchor, hue }) {
   );
   leftPanel.position.set(-2, 4, 0);
   rightPanel.position.set(2, 4, 0);
-  apple.position.set(0, 4, -0.19);
+  mirror.position.set(0, 4, -0.12);
+  mirrorFrame.position.set(0, 4, -0.19);
   seam.position.set(0, 4, 0.185);
   sweep.position.set(0, 8.3, 0.21);
   sweep.visible = false;
-  anchor.add(leftPanel, rightPanel, apple, seam, sweep);
+  anchor.add(leftPanel, rightPanel, mirrorFrame, mirror, seam, sweep);
 
   let previousValue = null;
   let sweepElapsed = null;
@@ -167,7 +172,7 @@ export function make({ THREE, anchor, hue }) {
     },
 
     dispose() {
-      appleTexture.dispose();
+      mirrorTexture.dispose();
     }
   };
 }

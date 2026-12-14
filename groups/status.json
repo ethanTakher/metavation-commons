@@ -3,10 +3,10 @@
   {
    "g": 1,
    "showing": "piece",
-   "commit": "cf77fbf",
-   "committed": "2026-12-14T10:09:42-07:00",
-   "blob": "2362e3b43da812951c0ef50a2e1e17a70fb077ca",
-   "published": "2026-12-14T10:17:08-07:00",
+   "commit": "4f6d7ff",
+   "committed": "2026-12-14T10:27:49-07:00",
+   "blob": "a15eb165c4b5fcef1cdee0aa765a4a1f8f238625",
+   "published": "2026-12-14T10:27:49-07:00",
    "piece": "Pour"
   },
   {
@@ -53,27 +53,30 @@
   },
   {
    "g": 7,
-   "showing": "standin",
-   "note": "nothing merged yet: main holds the starter file",
-   "piece": "Noise Complaint"
+   "showing": "piece",
+   "piece": "Noise Complaint",
+   "commit": "37421ba",
+   "committed": "2026-12-14T10:27:47-07:00",
+   "blob": "2b815357919f0d33c31bc13c251204ccdebb7ec4",
+   "published": "2026-12-14T10:27:49-07:00"
   },
   {
    "g": 8,
    "showing": "piece",
    "piece": "Open Sesame",
-   "commit": "8ae1326",
-   "committed": "2026-12-08T12:50:43-07:00",
-   "blob": "04fde41ada0bd65dc76a4642585f4874ab43a362",
-   "published": "2026-12-08T12:51:53-07:00"
+   "commit": "5174d1e",
+   "committed": "2026-12-14T10:26:59-07:00",
+   "blob": "808d47ca5d6f0950b7352ba3ba5f719d2b35c3f4",
+   "published": "2026-12-14T10:27:49-07:00"
   },
   {
    "g": 9,
    "showing": "piece",
    "piece": "Lights Out",
-   "commit": "92fd981",
-   "committed": "2026-12-14T10:08:10-07:00",
-   "blob": "fbf31a69c2a33c7c867a2fe96f3be0ba5960b5cf",
-   "published": "2026-12-14T10:17:08-07:00"
+   "commit": "6085f16",
+   "committed": "2026-12-14T10:23:08-07:00",
+   "blob": "601368a4a6d3dc62bb048371b4d08464b8372513",
+   "published": "2026-12-14T10:27:49-07:00"
   },
   {
    "g": 10,
@@ -93,5 +96,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-14T10:17:08-07:00"
+ "changed_at": "2026-12-14T10:27:49-07:00"
 }

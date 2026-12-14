@@ -3,16 +3,24 @@ export function make({ THREE, anchor, hue }) {
   //
   // v 0 = nobody in front of the sensor. The station is asleep: one faint
   //       line on the floor, no pool.
-  // v 1 = a visitor is standing at the station and the pool is all the way out.
+  // v 1 = a visitor is standing at the station and the pool is all the way
+  //       out, reaching toward them rather than spreading as a circle.
   //
   // The tray in our proposal never got built. The HC-SR04 reads the visitor
   // instead: 198.6 cm with nobody there is 0, 10.8 cm is 1. The piece did not
   // have to change for that, because it only ever sees a number from 0 to 1.
   //
-  // Everything stays inside the 12 x 12 ft marks: the pool stops at 5.5 ft of
-  // radius, so 11 ft across at its widest.
+  // The pool reaches away from the lip, toward whoever is standing there,
+  // instead of blooming equally in every direction. Three numbers set that
+  // shape, all in feet, all measured at v = 1:
+  const MAX_SIDE  = 4.0;    // half-width, across the station
+  const MAX_AHEAD = 3.5;    // half-depth, along the direction it pours
+  const LEAN      = 2.0;    // how far the middle of the pool sits forward
+  //
+  // So at v = 1 it reaches LEAN + MAX_AHEAD = 5.5 ft forward, MAX_AHEAD -
+  // LEAN = 1.5 ft back behind the lip, and MAX_SIDE = 4 ft to each side.
+  // Every one of those is inside the 6 ft the marks allow.
 
-  const MAX_R = 5.5;        // feet of radius at v = 1
   const OUT_RATE = 9;       // how fast the light follows the visitor out
   const BACK_RATE = 0.65;   // slower coming back: about five seconds to empty
 
@@ -63,10 +71,11 @@ export function make({ THREE, anchor, hue }) {
       const rate = v > spread ? OUT_RATE : BACK_RATE;
       spread += (v - spread) * (1 - Math.exp(-step * rate));
 
-      // THIS is the line where the number changes the piece:
-      const r = spread * MAX_R;
-
-      pool.scale.set(r * 2, r * 2, 1);
+      // THIS is where the number changes the piece. The pool grows, and at
+      // the same time its middle slides forward, so the near edge stays at
+      // the lip and the far edge is the one that travels.
+      pool.scale.set(spread * MAX_SIDE * 2, spread * MAX_AHEAD * 2, 1);
+      pool.position.z = -spread * LEAN;   // -z is the way the station faces
       pool.visible = spread > 0.01;
       // the same light over more floor, so it pales as it reaches
       poolMat.opacity = Math.min(1, 0.9 / (0.3 + spread * 2.8));

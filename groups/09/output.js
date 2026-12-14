@@ -12,9 +12,12 @@
 // a raw NaN counts as 0, so the piece sleeps. It keeps its own clock, so a bad
 // time value cannot stop the flicker. If the room hands it nothing at all, it
 // returns a quiet piece instead of an error.
-// v4: when the number falls back under 0.9 after it went over 0.9 — a visitor
-// finishing a move — a coarse face snaps on over the ceiling for a second and a
-// half. At rest the number never goes over 0.9, so the room still sleeps.
+// v4: a coarse face comes when the number rises and goes when it falls.
+// v5: the face is out whenever the number is above 0.1, not for a moment.
+// v6: he does not turn and he does not walk a ring. He stands in the back of the
+// room facing you, rushes in with a shake when the number first goes over 0.1,
+// and grows with the number. Under 0.1 he is gone, and at rest the number sits
+// near 0, so the room sleeps.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function make({ THREE, anchor, hue } = {}) {
@@ -58,8 +61,7 @@ export function make({ THREE, anchor, hue } = {}) {
         map: picture, transparent: true, opacity: 0, depthWrite: false,
         side: THREE.DoubleSide
       }));
-      face.position.set(0, 6.2, 0);
-      face.rotation.x = -Math.PI / 2 + 0.4; // lies almost flat, tipped up to a visitor
+      face.position.set(0, 5.8, -4.6); // back of the room, upright, facing the visitor
       anchor.add(face);
     } catch (e) {
       face = null; // no picture beats an error
@@ -105,11 +107,12 @@ export function make({ THREE, anchor, hue } = {}) {
     }
   }
 
-  let shown = 0;  // the value eased, so lamps fade rather than snap
-  let clock = 0;  // our own seconds, so a missing or broken time cannot stop us
-  let armed = false; // the number went over 0.9, so somebody moved a board
-  let scare = 0;     // seconds of face still to show
-  let quiet = 9;     // seconds since the last face
+  let shown = 0;    // the value eased, so lamps fade rather than snap
+  let clock = 0;    // our own seconds, so a missing or broken time cannot stop us
+  let presence = 0;  // 0 is gone, 1 is fully here
+  let jump = 0;      // seconds of the rush left: he comes at you, then stays
+  const HERE = 0.1;  // above this number the face is out, under it he is gone
+  const LUNGE = 0.5; // seconds his run takes
 
   return {
     update(value, dt, time) {
@@ -126,22 +129,27 @@ export function make({ THREE, anchor, hue } = {}) {
 
       shown += (target - shown) * Math.min(1, step * 3.5);
 
-      // The face comes when the number falls back under 0.9 after it went over
-      // 0.9. That is a visitor finishing a move: the boards go apart again. At
-      // rest the number stays low and was never over 0.9, so nothing happens.
-      quiet += step;
-      if (target > 0.9) armed = true;
-      if (armed && target < 0.9) {
-        armed = false;
-        if (quiet > 8) { scare = 1.5; quiet = 0; } // one face, then a rest
-      }
-      if (scare > 0) scare = Math.max(0, scare - step);
+      // The face is out whenever the number is above 0.1, and gone whenever it is
+      // under. He never turns: he faces the room. He comes in fast from the back
+      // wall with a shake, like something running at you, then he holds there.
+      // The higher the number, the bigger he is.
+      const want = target > HERE ? 1 : 0;
+      if (want === 1 && presence === 0) jump = LUNGE; // the rush starts now
+      presence += (want - presence) * Math.min(1, step * 22); // quick in, quick out
+      if (want === 0 && presence < 0.01) presence = 0;
+      if (jump > 0) jump = Math.max(0, jump - step);
 
       if (face) {
-        const out = Math.min(1, scare / 0.45);          // fades away at the end
-        const on = Math.min(1, (1.5 - scare) / 0.06);   // snaps on at the start
-        face.material.opacity = scare > 0 ? Math.min(out, on) : 0;
-        face.scale.setScalar(0.9 + 0.1 * Math.min(1, (1.5 - scare) / 0.2));
+        const rush = jump / LUNGE;             // 1 on the first frame of the run, 0 after
+        const run = 1 - rush;                  // how far in he has come
+        const big = 0.5 + 1.3 * target;        // his size follows the number
+        face.position.set(
+          0.35 * Math.sin(clock * 33) * rush, // he shakes as he comes
+          5.8 + 0.3 * Math.sin(clock * 41) * rush,
+          -4.6 + 3.4 * run                    // out of the back wall, toward you
+        );
+        face.material.opacity = presence;
+        face.scale.setScalar(big * (0.42 + 0.58 * run) * (1 + 0.3 * rush));
       }
 
       for (let i = 0; i < lamps.length; i++) {
