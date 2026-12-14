@@ -72,18 +72,35 @@ export function make({ THREE, anchor, hue }) {
   }
 
   const coilCurve = new THREE.CatmullRomCurve3(coilPoints, false, 'centripetal');
-  const coilGeometry = createTube(
-    THREE,
-    coilCurve,
-    160,
-    12,
-    (progress) => 0.045 + 0.17 * THREE.MathUtils.smoothstep(progress, 0, 0.18)
-  );
+  const bodyRadiusAt = (progress) =>
+    0.045 + 0.17 * THREE.MathUtils.smoothstep(progress, 0, 0.18);
+  const coilGeometry = createTube(THREE, coilCurve, 160, 12, bodyRadiusAt);
   const bodyMaterial = transparent(serpentColor, 0.92);
   const body = new THREE.Mesh(coilGeometry, bodyMaterial);
   serpent.add(body);
 
-  const headMaterial = transparent(serpentColor, 0.98);
+  const bandGeometry = new THREE.TorusGeometry(1, 0.075, 6, 12);
+  const bandMaterial = transparent(deepAccent.clone().lerp(accent, 0.48), 0.9);
+  const scaleGeometry = new THREE.SphereGeometry(1, 10, 8);
+  const scaleMaterial = transparent(serpentColor.clone().lerp(accent, 0.24), 0.96);
+  for (let index = 0; index < 36; index += 1) {
+    const progress = 0.12 + (index / 35) * 0.84;
+    const center = coilCurve.getPointAt(progress);
+    const tangent = coilCurve.getTangentAt(progress);
+    const band = new THREE.Mesh(bandGeometry, bandMaterial);
+    band.position.copy(center);
+    band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+    band.scale.setScalar(bodyRadiusAt(progress));
+    serpent.add(band);
+
+    const scale = new THREE.Mesh(scaleGeometry, scaleMaterial);
+    scale.position.set(center.x, center.y, center.z + bodyRadiusAt(progress) * 0.96);
+    scale.rotation.z = Math.atan2(tangent.y, tangent.x);
+    scale.scale.set(0.105, 0.072, 0.035);
+    serpent.add(scale);
+  }
+
+  const headMaterial = transparent(serpentColor.clone().lerp(new THREE.Color('#d2c68a'), 0.38), 0.96);
   const head = new THREE.Mesh(
     new THREE.SphereGeometry(0.25, 20, 14),
     headMaterial
@@ -93,9 +110,10 @@ export function make({ THREE, anchor, hue }) {
   head.position.y += 0.04;
   serpent.add(head);
 
+  const snoutMaterial = transparent(snakePatternColor, 0.96);
   const snout = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 16, 10),
-    transparent(snakePatternColor, 0.96)
+    snoutMaterial
   );
   snout.scale.set(1.15, 0.72, 0.72);
   snout.position.set(head.position.x - 0.16, head.position.y - 0.01, 0.19);
@@ -130,20 +148,32 @@ export function make({ THREE, anchor, hue }) {
     ...rippleMaterials,
     rimMaterial,
     bodyMaterial,
+    bandMaterial,
+    scaleMaterial,
     headMaterial,
+    snoutMaterial,
     eyeMaterial
   ];
+
+  let portalSpinAngle = 0;
+  let serpentSpinAngle = 0;
 
   return {
     update(value, dt, time) {
       const amount = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+      const spinSpeed = 0.12 + Math.pow(amount, 1.7) * 4.5;
+      const delta = THREE.MathUtils.clamp(Number(dt) || 0, 0, 0.1);
+      portalSpinAngle += spinSpeed * delta;
+      serpentSpinAngle -= (0.08 + amount * 0.75) * delta;
       const breathing = 1 + Math.sin(time * (0.8 + amount * 1.8)) * 0.018 * amount;
 
       piece.visible = true;
       piece.scale.setScalar(breathing);
       piece.rotation.y = Math.sin(time * 0.18) * 0.08 * amount;
-      portal.rotation.z = time * (0.015 + amount * 0.04);
-      serpent.rotation.z = Math.sin(time * (0.28 + amount * 0.7)) * 0.035 * amount;
+      portal.rotation.z = portalSpinAngle;
+      serpent.rotation.z =
+        serpentSpinAngle +
+        Math.sin(time * (0.28 + amount * 0.7)) * 0.035 * amount;
       head.rotation.z = Math.sin(time * 1.1) * 0.08 * amount;
       rim.scale.setScalar(1 + amount * 0.025);
 
@@ -166,6 +196,11 @@ export function make({ THREE, anchor, hue }) {
     dispose() {
       piece.removeFromParent();
       coilGeometry.dispose();
+      bandGeometry.dispose();
+      scaleGeometry.dispose();
+      bandMaterial.dispose();
+      scaleMaterial.dispose();
+      snoutMaterial.dispose();
     }
   };
 }

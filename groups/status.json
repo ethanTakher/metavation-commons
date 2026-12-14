@@ -3,10 +3,10 @@
   {
    "g": 1,
    "showing": "piece",
-   "commit": "2cad752",
-   "committed": "2026-12-04T10:47:38-07:00",
-   "blob": "b87cb1ffc9ca46e07d21efb182ce04b0608a7eb3",
-   "published": "2026-12-07T12:35:48-07:00",
+   "commit": "cf77fbf",
+   "committed": "2026-12-14T10:09:42-07:00",
+   "blob": "2362e3b43da812951c0ef50a2e1e17a70fb077ca",
+   "published": "2026-12-14T10:17:08-07:00",
    "piece": "Pour"
   },
   {
@@ -22,10 +22,10 @@
    "g": 3,
    "showing": "piece",
    "piece": "Ouroboros Portal",
-   "commit": "9632f7c",
-   "committed": "2026-12-08T12:39:00-07:00",
-   "blob": "b926e9864737899db5f81a6a4473b59a9fe59a0b",
-   "published": "2026-12-08T12:40:53-07:00"
+   "commit": "9697432",
+   "committed": "2026-12-14T09:06:52-08:00",
+   "blob": "06821dfa2044db09dbff348eeee81d3c39b2ae37",
+   "published": "2026-12-14T10:17:08-07:00"
   },
   {
    "g": 4,
@@ -70,10 +70,10 @@
    "g": 9,
    "showing": "piece",
    "piece": "Lights Out",
-   "commit": "b175d47",
-   "committed": "2026-12-14T10:01:26-07:00",
-   "blob": "bb0b32c2f360fa692d07f0c53b04dcf2c5e1f0e1",
-   "published": "2026-12-14T10:06:38-07:00"
+   "commit": "92fd981",
+   "committed": "2026-12-14T10:08:10-07:00",
+   "blob": "fbf31a69c2a33c7c867a2fe96f3be0ba5960b5cf",
+   "published": "2026-12-14T10:17:08-07:00"
   },
   {
    "g": 10,
@@ -93,5 +93,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-14T10:06:38-07:00"
+ "changed_at": "2026-12-14T10:17:08-07:00"
 }

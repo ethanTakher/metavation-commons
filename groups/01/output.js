@@ -1,14 +1,19 @@
 export function make({ THREE, anchor, hue }) {
   // Pour — [name] and [name].
   //
-  // v 0 = the tray is level, the station is asleep: one faint line, no floor.
-  // v 1 = the tray is fully tipped and everything is out on the floor.
+  // v 0 = nobody in front of the sensor. The station is asleep: one faint
+  //       line on the floor, no pool.
+  // v 1 = a visitor is standing at the station and the pool is all the way out.
+  //
+  // The tray in our proposal never got built. The HC-SR04 reads the visitor
+  // instead: 198.6 cm with nobody there is 0, 10.8 cm is 1. The piece did not
+  // have to change for that, because it only ever sees a number from 0 to 1.
   //
   // Everything stays inside the 12 x 12 ft marks: the pool stops at 5.5 ft of
   // radius, so 11 ft across at its widest.
 
   const MAX_R = 5.5;        // feet of radius at v = 1
-  const OUT_RATE = 9;       // how fast light follows the hand on the way out
+  const OUT_RATE = 9;       // how fast the light follows the visitor out
   const BACK_RATE = 0.65;   // slower coming back: about five seconds to empty
 
   // lightness and saturation in percent, as the kit's notes require
@@ -38,7 +43,7 @@ export function make({ THREE, anchor, hue }) {
   pool.position.y = 0.02;                // just off the floor
   anchor.add(pool);
 
-  // the lip: the faint trace that says the tray is still holding something
+  // the lip: the faint trace that says the station is still holding something
   const lipMat = new THREE.MeshBasicMaterial({
     color: tint(72, 90), transparent: true,
     depthWrite: false, blending: THREE.AdditiveBlending,
