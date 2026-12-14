@@ -18,6 +18,8 @@
 // room facing you, rushes in with a shake when the number first goes over 0.1,
 // and grows with the number. Under 0.1 he is gone, and at rest the number sits
 // near 0, so the room sleeps.
+// v7: he may also bring a song, if a link is put in SONG_URL below. No link, a
+// dead link, a browser that blocks sound: the piece runs exactly the same.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function make({ THREE, anchor, hue } = {}) {
@@ -66,6 +68,35 @@ export function make({ THREE, anchor, hue } = {}) {
     } catch (e) {
       face = null; // no picture beats an error
     }
+  }
+
+  // ── the song (hopeful, never needed) ────────────────────────────────────
+  // Paste a direct link to an MP3 you have the right to use between the quotes.
+  // Empty means silence. A dead link, a browser that blocks sound, or no audio
+  // at all: nothing happens, and the piece carries on the same.
+  const SONG_URL = "";
+  let song = null;
+
+  function startSong() {
+    if (!SONG_URL || song) return;
+    try {
+      if (typeof Audio !== "function") return;
+      song = new Audio(SONG_URL);
+      song.volume = 0.85;
+      const playing = song.play();
+      if (playing && typeof playing.catch === "function") playing.catch(() => {});
+    } catch (e) {
+      song = null; // no song is better than an error
+    }
+  }
+
+  function stopSong() {
+    if (!song) return;
+    try {
+      song.pause();
+      song.currentTime = 0;
+    } catch (e) { /* nothing to do */ }
+    song = null;
   }
 
   const lamps = [];
@@ -134,9 +165,9 @@ export function make({ THREE, anchor, hue } = {}) {
       // wall with a shake, like something running at you, then he holds there.
       // The higher the number, the bigger he is.
       const want = target > HERE ? 1 : 0;
-      if (want === 1 && presence === 0) jump = LUNGE; // the rush starts now
+      if (want === 1 && presence === 0) { jump = LUNGE; startSong(); } // the rush, and maybe the song
       presence += (want - presence) * Math.min(1, step * 22); // quick in, quick out
-      if (want === 0 && presence < 0.01) presence = 0;
+      if (want === 0 && presence < 0.01) { presence = 0; stopSong(); }
       if (jump > 0) jump = Math.max(0, jump - step);
 
       if (face) {
