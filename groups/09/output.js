@@ -8,14 +8,31 @@
 //
 // v2: wider ceiling (36 lamps over 10.4 ft) and a soft halo on each bulb so the
 // piece reads from across the building, not just up close.
-// ───────────────────────────────────────────────────────────────────────────
+// v3: it cannot throw and it cannot freeze. A number that is missing, a word, or
+// a raw NaN counts as 0, so the piece sleeps. It keeps its own clock, so a bad
+// time value cannot stop the flicker. If the room hands it nothing at all, it
+// returns a quiet piece instead of an error.
+// ─────────────────────────────────────────────────────────────────────────────
 
-export function make({ THREE, anchor, hue }) {
+export function make({ THREE, anchor, hue } = {}) {
+
+  // A throw in this file takes the station off the wall, so check everything we
+  // were handed before we use it. No THREE, no parent to draw into, no geometry
+  // class: hand back a piece that does nothing, and stays on the wall.
+  if (!THREE || typeof THREE.Mesh !== "function" || !anchor
+      || typeof anchor.add !== "function"
+      || typeof THREE.SphereGeometry !== "function"
+      || typeof THREE.CylinderGeometry !== "function") {
+    return { update() {}, dispose() {} };
+  }
 
   const SIDE = 6;        // lamps per side: 36 in all
   const SPAN = 10.4;     // feet across; with halos, stays inside the 12 x 12 footprint
   const CEILING = 11;    // feet, where the cords are tied off
-  const LIT = new THREE.Color(`hsl(${hue}, 90%, 64%)`);
+
+  const hueNum = Number(hue);
+  const HUE = Number.isFinite(hueNum) ? hueNum : 40; // the room's colour if we get none
+  const LIT = new THREE.Color(`hsl(${HUE}, 90%, 64%)`);
 
   const bulbGeo = new THREE.SphereGeometry(0.3, 14, 10);
   const haloGeo = new THREE.SphereGeometry(0.75, 12, 8);
@@ -61,25 +78,32 @@ export function make({ THREE, anchor, hue }) {
   }
 
   let shown = 0; // the value eased, so lamps fade rather than snap
+  let clock = 0; // our own seconds, so a missing or broken time cannot stop us
 
   return {
     update(value, dt, time) {
 
-      const target = (typeof value === "number" && value === value)
-        ? Math.min(1, Math.max(0, value))
-        : 0;
-      const step = Math.min(0.6, Math.max(0, dt || 0));
+      // One number, 0 to 1. A string of digits is fine. Anything else — nothing,
+      // a word, NaN, an object — is 0, which is asleep. That is the safe state.
+      const raw = typeof value === "number" ? value : Number(value);
+      const target = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
+
+      const frame = Number(dt);
+      const step = Number.isFinite(frame) ? Math.min(0.6, Math.max(0, frame)) : 1 / 60;
+      clock += step;
+      const time2 = clock;
+
       shown += (target - shown) * Math.min(1, step * 3.5);
 
       for (let i = 0; i < lamps.length; i++) {
         const lamp = lamps[i];
-        const here = 0.06 + lamp.at * 0.74 + 0.03 * Math.sin(time * 0.9 + lamp.phase);
+        const here = 0.06 + lamp.at * 0.74 + 0.03 * Math.sin(time2 * 0.9 + lamp.phase);
         const lit = Math.max(0, Math.min(1, (shown - here) / 0.14)); // all on by 1
-        const breath = 0.88 + 0.12 * Math.sin(time * 1.6 + lamp.phase);
+        const breath = 0.88 + 0.12 * Math.sin(time2 * 1.6 + lamp.phase);
         // A lamp that is only partly on flickers, like a bad bulb catching; once
         // it is fully on it holds steady. Fully off stays off.
         const flicker = lit < 1
-          ? 0.45 + 0.55 * Math.abs(Math.sin(time * 31 + lamp.phase * 7) * Math.sin(time * 17.3 + lamp.phase * 3))
+          ? 0.45 + 0.55 * Math.abs(Math.sin(time2 * 31 + lamp.phase * 7) * Math.sin(time2 * 17.3 + lamp.phase * 3))
           : 1;
 
         lamp.bulb.material.opacity = lit * breath * flicker;
