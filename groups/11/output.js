@@ -1,7 +1,6 @@
 // Brophy Hall (of fame)
-// The portrait list is generated locally by scanner.html. It contains at most
-// the 12 newest consented scans; the camera images are embedded in this file.
-const PORTRAITS = [];
+// Portraits are saved by board/camera.html in same-origin localStorage on this device.
+const PORTRAIT_STORE_KEY = 'brophy-hall-faces-v1';
 
 export function make({ THREE, anchor, hue }) {
   const hueAngle = Math.round(Number.isFinite(hue) ? hue : 188);
@@ -11,6 +10,12 @@ export function make({ THREE, anchor, hue }) {
   const textures = [];
   const sections = [];
   const portraitMaterials = [];
+  const portraitObjects = [];
+  const portraitTextures = [];
+  let portraitSignature = null;
+  let storageListener = null;
+  let portraitChannel = null;
+  let portraitPoll = null;
 
   function boxGeometry(width, height, depth) {
     const key = [width, height, depth].join(",");
@@ -82,8 +87,6 @@ export function make({ THREE, anchor, hue }) {
   geometries.set("portrait-backing", backingGeometry);
   const nameDotGeometry = new THREE.BoxGeometry(0.018, 0.011, 0.011);
   geometries.set("name-dot", nameDotGeometry);
-  const sidePortraitGeometry = new THREE.PlaneGeometry(0.42, 0.72);
-  geometries.set("side-portrait", sidePortraitGeometry);
 
   function makeMaterial(hsl) {
     const material = new THREE.MeshBasicMaterial({
@@ -181,7 +184,7 @@ export function make({ THREE, anchor, hue }) {
       }
       letters.instanceMatrix.needsUpdate = true;
       anchor.add(letters);
-      meshes.push(letters);
+      portraitObjects.push(letters);
     }
   }
 
@@ -189,7 +192,7 @@ export function make({ THREE, anchor, hue }) {
     if (!portrait || typeof portrait.image !== "string" || !portrait.image.startsWith("data:image/")) return;
     const texture = new THREE.TextureLoader().load(portrait.image);
     if (THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
-    textures.push(texture);
+    portraitTextures.push(texture);
     imageMaterial.map = texture;
     imageMaterial.needsUpdate = true;
     portraitMaterials.push(imageMaterial);
@@ -199,7 +202,7 @@ export function make({ THREE, anchor, hue }) {
     portraitGroup.position.set(side * 4.405, 3.48, z);
     portraitGroup.rotation.y = rotation;
     anchor.add(portraitGroup);
-    meshes.push(portraitGroup);
+    portraitObjects.push(portraitGroup);
 
     // The flat circular backing sits behind the front-facing sculpted dome.
     const backingMaterial = makeMaterial("hsl(" + hueAngle + ", 42%, 24%)");
@@ -215,29 +218,6 @@ export function make({ THREE, anchor, hue }) {
     portraitMaterials.push(ringMaterial);
     const ring = new THREE.Mesh(domeRingGeometry, ringMaterial);
     portraitGroup.add(ring);
-
-    // Side photos are profile captures. Their normals are angled 85 degrees
-    // away from the main portrait so they show at near-grazing viewing angles.
-    function addSideProfile(source, localX, angle) {
-      const imageSource = typeof source === "string" && source.startsWith("data:image/")
-        ? source : portrait.image;
-      const sideTexture = new THREE.TextureLoader().load(imageSource);
-      if (THREE.SRGBColorSpace) sideTexture.colorSpace = THREE.SRGBColorSpace;
-      textures.push(sideTexture);
-      const sideMaterial = new THREE.MeshBasicMaterial({
-        color: 0xffffff, map: sideTexture, transparent: true,
-        opacity: 0.005, depthWrite: false, side: THREE.DoubleSide
-      });
-      materials.push(sideMaterial);
-      portraitMaterials.push(sideMaterial);
-      const sideImage = new THREE.Mesh(sidePortraitGeometry, sideMaterial);
-      sideImage.position.set(localX, 0, 0.215);
-      sideImage.rotation.y = angle;
-      portraitGroup.add(sideImage);
-    }
-    const sideAngle = 85 * Math.PI / 180;
-    addSideProfile(portrait.leftImage, -0.50, -sideAngle);
-    addSideProfile(portrait.rightImage, 0.50, sideAngle);
 
     const labelMaterial = makeMaterial("hsl(" + hueAngle + ", 78%, 88%)");
     portraitMaterials.push(labelMaterial);
@@ -263,23 +243,135 @@ export function make({ THREE, anchor, hue }) {
     addBox(0.18, 6.18, 0.18, 5.18, 3.09, z, structureMat);
     addBox(10.36, 0.18, 0.18, 0, 6.18, z, structureMat);
 
-    for (const side of [-1, 1]) {
-      const portraitIndex = i * 2 + (side < 0 ? 0 : 1);
-      const portrait = PORTRAITS[portraitIndex];
-      // No rectangular picture frame: portraits sit in shallow circular dome mounts.
-      if (portrait) {
-        const imageMat = new THREE.MeshBasicMaterial({
-          color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.005,
-          depthWrite: false, side: THREE.DoubleSide
-        });
-        materials.push(imageMat);
-        addPortrait(portrait, side, z, imageMat);
-      }
-    }
   }
 
   const thresholdMat = makeMaterial("hsl(" + hueAngle + ", 90%, 78%)");
   addBox(8.3, 0.055, 0.10, 0, 0.07, -5.28, thresholdMat);
+
+  // A permanent, clickable scanner kiosk sits just inside the Hall of Fame entrance.
+  // Its front faces the entrance (local -Z); flip the screen texture so its lettering reads correctly.
+  const kioskGroup = new THREE.Group();
+  kioskGroup.position.set(-3.55, 0, -5.34);
+  kioskGroup.rotation.y = Math.PI;
+  anchor.add(kioskGroup);
+  meshes.push(kioskGroup);
+
+  function kioskBox(width, height, depth, x, y, z, material) {
+    const mesh = new THREE.Mesh(boxGeometry(width, height, depth), material);
+    mesh.position.set(x, y, z);
+    kioskGroup.add(mesh);
+    return mesh;
+  }
+
+  const kioskFrameMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(`hsl(${hueAngle}, 35%, 22%)`) });
+  const kioskBaseMaterial = new THREE.MeshBasicMaterial({ color: 0x111b22 });
+  materials.push(kioskFrameMaterial, kioskBaseMaterial);
+  kioskBox(1.12, 0.16, 0.72, 0, 0.08, 0, kioskBaseMaterial);
+  kioskBox(0.20, 1.04, 0.20, 0, 0.66, 0, kioskFrameMaterial);
+  kioskBox(1.48, 1.28, 0.18, 0, 1.72, 0, kioskFrameMaterial);
+
+  const screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 768;
+  screenCanvas.height = 640;
+  const screenContext = screenCanvas.getContext('2d');
+  screenContext.fillStyle = '#071820';
+  screenContext.fillRect(0, 0, 768, 640);
+  screenContext.strokeStyle = '#54d6dd';
+  screenContext.lineWidth = 9;
+  screenContext.strokeRect(12, 12, 744, 616);
+  screenContext.textAlign = 'center';
+  screenContext.fillStyle = '#d9fbff';
+  screenContext.font = '600 30px Arial, sans-serif';
+  screenContext.fillText('BROPHY HALL OF FAME', 384, 92);
+  screenContext.fillStyle = '#78aeb4';
+  screenContext.font = '24px Arial, sans-serif';
+  screenContext.fillText('GROUP 11 FACE SCANNER', 384, 145);
+  screenContext.fillStyle = '#12aeb9';
+  screenContext.fillRect(76, 238, 616, 178);
+  screenContext.strokeStyle = '#a8faff';
+  screenContext.lineWidth = 5;
+  screenContext.strokeRect(76, 238, 616, 178);
+  screenContext.fillStyle = '#ffffff';
+  screenContext.font = 'bold 46px Arial, sans-serif';
+  screenContext.fillText('START FACE SCAN', 384, 315);
+  screenContext.font = '24px Arial, sans-serif';
+  screenContext.fillText('CLICK TO OPEN CAMERA', 384, 365);
+  screenContext.fillStyle = '#83b7bd';
+  screenContext.font = '20px Arial, sans-serif';
+  screenContext.fillText('Camera access stays on this device', 384, 520);
+
+  const screenTexture = new THREE.CanvasTexture(screenCanvas);
+  if (THREE.SRGBColorSpace) screenTexture.colorSpace = THREE.SRGBColorSpace;
+  screenTexture.wrapS = THREE.RepeatWrapping;
+  screenTexture.repeat.x = -1;
+  screenTexture.offset.x = 1;
+  textures.push(screenTexture);
+  const screenMaterial = new THREE.MeshBasicMaterial({ map: screenTexture, side: THREE.DoubleSide });
+  materials.push(screenMaterial);
+  const screenGeometry = new THREE.PlaneGeometry(1.30, 1.08);
+  geometries.set('scanner-kiosk-screen', screenGeometry);
+  const screen = new THREE.Mesh(screenGeometry, screenMaterial);
+  screen.position.set(0, 1.72, 0.096);
+  screen.userData.commonsAction = 'start-face-scan';
+  kioskGroup.add(screen);
+
+  function clearPortraits() {
+    for (const object of portraitObjects) anchor.remove(object);
+    portraitObjects.length = 0;
+    for (const material of portraitMaterials) {
+      material.dispose();
+      const index = materials.indexOf(material);
+      if (index >= 0) materials.splice(index, 1);
+    }
+    portraitMaterials.length = 0;
+    for (const texture of portraitTextures) texture.dispose();
+    portraitTextures.length = 0;
+  }
+
+  function syncPortraits() {
+    let records = [];
+    try {
+      const parsed = typeof localStorage === 'undefined' ? [] :
+        JSON.parse(localStorage.getItem(PORTRAIT_STORE_KEY) || '[]');
+      if (Array.isArray(parsed)) records = parsed.filter(p =>
+        p && typeof p.name === 'string' &&
+        typeof p.image === 'string' && p.image.startsWith('data:image/')
+      ).slice(0, 12);
+    } catch (error) { records = []; }
+
+    const signature = records.map(p =>
+      [p.name, p.created || '', p.image.length, p.image.slice(0, 48), p.image.slice(-48)].join(':')
+    ).join('|');
+    if (signature === portraitSignature) return;
+    portraitSignature = signature;
+    clearPortraits();
+
+    records.forEach((portrait, index) => {
+      const sectionIndex = Math.floor(index / 2);
+      const side = index % 2 === 0 ? -1 : 1;
+      const z = -4.45 + sectionIndex * 1.78;
+      const imageMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffffff, vertexColors: true, transparent: true,
+        opacity: 0.005, depthWrite: false, side: THREE.DoubleSide
+      });
+      materials.push(imageMaterial);
+      addPortrait(portrait, side, z, imageMaterial);
+    });
+  }
+
+  syncPortraits();
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    storageListener = event => {
+      if (event.key === PORTRAIT_STORE_KEY || event.key === null) syncPortraits();
+    };
+    window.addEventListener('storage', storageListener);
+  }
+  if (typeof BroadcastChannel === 'function') {
+    portraitChannel = new BroadcastChannel(PORTRAIT_STORE_KEY);
+    portraitChannel.addEventListener('message', syncPortraits);
+  }
+  // Poll as a fallback for browsers that do not deliver cross-tab notifications reliably.
+  portraitPoll = setInterval(syncPortraits, 1500);
 
   return {
     update(value) {
@@ -305,6 +397,10 @@ export function make({ THREE, anchor, hue }) {
     },
 
     dispose() {
+      if (storageListener && typeof window !== 'undefined') window.removeEventListener('storage', storageListener);
+      if (portraitChannel) { portraitChannel.removeEventListener('message', syncPortraits); portraitChannel.close(); }
+      if (portraitPoll !== null) clearInterval(portraitPoll);
+      clearPortraits();
       for (const mesh of meshes) anchor.remove(mesh);
       for (const material of materials) material.dispose();
       for (const texture of textures) texture.dispose();
