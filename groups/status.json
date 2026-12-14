@@ -76,7 +76,14 @@
    "commit": "6085f16",
    "committed": "2026-12-14T10:23:08-07:00",
    "blob": "601368a4a6d3dc62bb048371b4d08464b8372513",
-   "published": "2026-12-14T10:27:49-07:00"
+   "published": "2026-12-14T10:27:49-07:00",
+   "problem": {
+    "commit": "9393bed",
+    "blob": "27598de25798197c27af9bb6d4bb5ea2c9476a6b",
+    "when": "2026-12-14T10:38:36-07:00",
+    "why": "With this file in the room, the page's own title, list or buttons were changed or removed.",
+    "validator": 1
+   }
   },
   {
    "g": 10,
@@ -96,5 +103,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-14T10:27:49-07:00"
+ "changed_at": "2026-12-14T10:38:36-07:00"
 }
