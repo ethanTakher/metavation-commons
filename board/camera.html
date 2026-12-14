@@ -83,10 +83,11 @@
   </main>
 </div>
 <script type="module">
-import { openRelay, RELAY_URLS, shouldSend } from '../lib/commons/bench-core.js';
-
 const GROUP = 11;
-const MODEL_CODE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODEL_BASES = [
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21',
+  'https://unpkg.com/@mediapipe/tasks-vision@0.10.21'
+];
 const MODEL_FILE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const STORE_KEY = 'brophy-hall-faces-v1';
 const portraitChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(STORE_KEY) : null;
@@ -101,12 +102,26 @@ const benchSettings = (() => { try { return JSON.parse(localStorage.getItem('com
 let groupKey = typeof benchSettings.key === 'string' ? benchSettings.key.trim() : '';
 let relayLastAt = null;
 let relayLastValue = null;
-const relay = openRelay(RELAY_URLS, {
-  onStatus(state, detail) {
-    $('relayStatus').textContent = !groupKey ? 'GROUP 11 KEY NOT SAVED' : state === 'open' ? 'RELAY CONNECTED' : state === 'refused' ? 'RELAY REJECTED KEY' : 'RELAY ' + state.toUpperCase();
-    if (state === 'refused' && detail === 'key') $('status').textContent = 'The saved Group 11 key was rejected. Enter the correct key once in the Group 11 Bench page.';
+let relay = { send: () => false, close: () => {} };
+let relayShouldSend = () => false;
+
+// Relay connectivity is optional for local face detection. Load it separately so a
+// relay import or WebSocket failure cannot prevent the scanner controls from working.
+(async () => {
+  try {
+    const { openRelay, RELAY_URLS, shouldSend } = await import('../lib/commons/bench-core.js');
+    relayShouldSend = shouldSend;
+    relay = openRelay(RELAY_URLS, {
+      onStatus(state, detail) {
+        $('relayStatus').textContent = !groupKey ? 'GROUP 11 KEY NOT SAVED' : state === 'open' ? 'RELAY CONNECTED' : state === 'refused' ? 'RELAY REJECTED KEY' : 'RELAY ' + state.toUpperCase();
+        if (state === 'refused' && detail === 'key') $('status').textContent = 'The saved Group 11 key was rejected. Enter the correct key once in the Group 11 Bench page.';
+      }
+    });
+  } catch (error) {
+    $('relayStatus').textContent = 'RELAY UNAVAILABLE';
+    console.warn('Face scanner relay unavailable:', error);
   }
-});
+})();
 let cameraStream = null;
 let faceLandmarker = null;
 let loopRunning = false;
@@ -147,7 +162,7 @@ function sendProgress(value) {
     if (!groupKey) return;
   }
   const now = Date.now();
-  if (!shouldSend({ now, lastAt: relayLastAt, lastV: relayLastValue, v: value })) return;
+  if (!relayShouldSend({ now, lastAt: relayLastAt, lastV: relayLastValue, v: value })) return;
   if (relay.send({ g: GROUP, v: Number(value), key: groupKey })) {
     relayLastAt = now;
     relayLastValue = Number(value);
@@ -396,18 +411,62 @@ async function loadCameraAndModel(attempt) {
   if (attempt !== startAttempt) return false;
 
   if (!faceLandmarker) {
-    $('status').textContent = 'Loading face-detection engine...';
-    const { FaceLandmarker, FilesetResolver } = await import(MODEL_CODE + '/vision_bundle.mjs');
-    if (attempt !== startAttempt) return false;
-    const files = await FilesetResolver.forVisionTasks(MODEL_CODE + '/wasm');
-    if (attempt !== startAttempt) return false;
-    faceLandmarker = await FaceLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: MODEL_FILE },
-      runningMode: 'VIDEO',
-      numFaces: 1
-    });
+    faceLandmarker = await loadFaceLandmarker(attempt);
+    if (!faceLandmarker || attempt !== startAttempt) return false;
   }
   return attempt === startAttempt;
+}
+
+async function loadFaceLandmarker(attempt) {
+  let lastError = null;
+  for (const base of MODEL_BASES) {
+    let vision = null;
+    try {
+      $('status').textContent = 'Loading face scanner engine...';
+      vision = await import(base + '/vision_bundle.mjs');
+      if (attempt !== startAttempt) return null;
+
+      $('status').textContent = 'Loading vision runtime (WebAssembly)...';
+      const files = await vision.FilesetResolver.forVisionTasks(base + '/wasm');
+      if (attempt !== startAttempt) return null;
+
+      $('status').textContent = 'Downloading face model...';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      let response;
+      try {
+        response = await fetch(MODEL_FILE, {
+          mode: 'cors',
+          cache: 'force-cache',
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!response.ok) throw new Error('Model download returned HTTP ' + response.status + '.');
+      const modelBuffer = await response.arrayBuffer();
+      if (attempt !== startAttempt) return null;
+
+      $('status').textContent = 'Creating face detector...';
+      const landmarker = await vision.FaceLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetBuffer: new Uint8Array(modelBuffer) },
+        runningMode: 'VIDEO',
+        numFaces: 1
+      });
+      if (attempt !== startAttempt) {
+        landmarker.close();
+        return null;
+      }
+      return landmarker;
+    } catch (error) {
+      lastError = error;
+      console.warn('MediaPipe source failed:', base, error);
+    }
+  }
+  const message = lastError && lastError.name === 'AbortError'
+    ? 'The face model download timed out. Check the network connection and try again.'
+    : 'Could not load MediaPipe or its model: ' + (lastError && lastError.message ? lastError.message : String(lastError));
+  throw new Error(message);
 }
 
 function startFrameLoop() {
@@ -416,6 +475,14 @@ function startFrameLoop() {
   previousFrame = performance.now();
   frameRequestId = requestAnimationFrame(frame);
 }
+
+window.addEventListener('error', event => {
+  console.error('Face scanner page error:', event.error || event.message);
+});
+window.addEventListener('unhandledrejection', event => {
+  console.error('Face scanner async error:', event.reason);
+  $('status').textContent = 'Scanner error: ' + (event.reason && event.reason.message ? event.reason.message : String(event.reason));
+});
 
 $('start').addEventListener('click', async () => {
   const name = $('personName').value.trim();
