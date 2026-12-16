@@ -100,8 +100,18 @@ const $ = id => document.getElementById(id);
 const video = $('video');
 const overlay = $('overlay');
 const pen = overlay.getContext('2d');
-const benchSettings = (() => { try { return JSON.parse(localStorage.getItem('commons.bench.' + String(GROUP).padStart(2, '0')) || '{}'); } catch (error) { return {}; } })();
-let groupKey = typeof benchSettings.key === 'string' ? benchSettings.key.trim() : '';
+// Group 11's relay key is bundled with the standalone scanner, so visitors do not
+// need to configure the Bench page before their scan can update the shared hall.
+const GROUP_KEY = '9wdhu4';
+let groupKey = GROUP_KEY;
+try {
+  const settingsKey = 'commons.bench.' + String(GROUP).padStart(2, '0');
+  const benchSettings = JSON.parse(localStorage.getItem(settingsKey) || '{}');
+  benchSettings.key = GROUP_KEY;
+  localStorage.setItem(settingsKey, JSON.stringify(benchSettings));
+} catch (error) {
+  // The scanner can still send progress with GROUP_KEY if local storage is unavailable.
+}
 let relayLastAt = null;
 let relayLastValue = null;
 let relay = { send: () => false, close: () => {} };
